@@ -1,5 +1,48 @@
 # CHANGELOG
 
+## [Unreleased] — 2026-12-12
+
+### 服务层拆分(app.py 2977 → 2042 行, 接口行为零变化)
+- 计算与数据加载迁出为 7 个根目录模块: `flood_terrain`(研究区数据加载, 全站可替换的数据源接缝) /
+  `flood_impact` / `flood_warning` / `flood_evacuation` / `flood_thematic` / `flood_rain` / `flood_sim`;
+  `app.py` 只保留路由、鉴权、存储接线与外部服务调用。函数体逐字搬迁, 拆分前后 50 条路由、
+  OpenAPI 与 170 个接口调用的响应逐项一致
+- 兼容: `app.<名字>` 仍可读到全部迁出定义(只读门面)。测试里替换这些定义须作用于它所属的模块
+  (`monkeypatch.setattr(flood_terrain, "_load_depth_tif", ...)`), 打在 app 上不再影响迁出的代码——
+  `tests/test_module_split.py` 有守卫, 这类"打桩静默失效"会直接报错
+- 新增 `app_clock.py`: 全站时间统一为北京时间, 不随宿主机时区漂移
+
+### 修复(均先红后绿, 见 tests/test_overhaul_regressions.py、tests/test_pipeline_overhaul.py)
+- Web/核心: 预警触达冷却状态在容器内写不进盘(发布恒失败); 静态路由可下载数据目录里的文件;
+  LLM 过程线工具恒失败且异常原文外泄; 疏散分析遇网格外建筑返回 500; 连锁分析遇畸形设施记录返回 500;
+  Open-Meteo 故障时的请求风暴; 问答无长度上限; 专题图缓存命中也计频控(正常浏览撞 429);
+  自定义标题进入缓存; 过期未确认的订阅占满订阅上限
+- 演示账号: 部署在可信反向代理之后(`FLOOD_TRUST_PROXY=1`)时"仅限本机"改按转发的真实地址判断
+- 管线/工具: 人口重采样的面积口径(结果约 ×9 虚高); 瓦片边缘采样; 真实事件注册表被静默覆盖;
+  设施抓取部分失败即覆盖旧文件; 交付白名单大小写绕过; bbox 与栅格无交集时的守卫不可达;
+  水位反演遇无效高程; train_unet 除零与 `--epochs 0` 覆盖权重; 4 个脚本的 proj_fix 导入顺序;
+  make_cogs / export_geoscene / download_web_libs 的退出码、临时文件与残缺文件
+- 前端: 对比页重现期按钮高亮(拿数字串比展示文案, 永远不相等)与过期响应覆盖最新选择;
+  首页三个 `<div>` 按钮的 disabled 无效(可重复触发请求); 场景列表加载失败无任何提示;
+  移动端凭本地缓存认定管理员(token 过期后把公开摘要误显示成管理员视图)、照片读取失败仍带旧照片提交;
+  错误文案进 innerHTML 未转义; 推理上传缺本地预检(格式 / 64MB)
+
+### 目录分层(2026-12-12, 接口与 URL 零变化)
+- 后端迁入 `backend/floodviz/`: `app.py`(路由层) + `core/`(clock/config/support/externals/render/proj_fix)
+  + `domain/`(terrain/kernel/impact/warning/evacuation/thematic/rain/sim)
+  + `storage/`(store/subscription) + `ml/`(model/apply/change/satellite); 根 `app.py` 仅兼容转发
+  (`uvicorn app:app`、`import app`、测试里的 `monkeypatch.setattr(app, ...)` 全部保持不变)
+- 前端迁入 `frontend/`: 12 个页面 → `frontend/pages/`(对外 URL 仍是 `/index.html` 等, 服务端显式白名单路由),
+  资源与生成数据 → `frontend/assets/`(页面/脚本/导出管线引用同步更新)
+- 交付工具作用域新增 `backend`/`frontend`; CI 的 ruff/bandit/覆盖率改为整包(`backend/`、`--cov=backend`);
+  守卫测试同步(`tests/test_module_split.py` 接缝扫描、`test_delivery_regressions.py` CI 清单检查)
+
+### 工程化
+- 测试 498 → 613: 新增拆分守卫、迁出模块的合成数据单元测试(7 个模块覆盖率 97–100%)、
+  前端契约测试(内联脚本 `node --check`; 页面引用的每个 `/api` 路径必须是已注册路由; 静态资源存在且在托管白名单内)
+- CI: ruff / bandit / 覆盖率清单纳入全部根目录模块(此前 `service_support.py`、`subscription_service.py` 未纳入;
+  `flood_*.py` 不纳入会让迁出的代码从覆盖率分母里消失)
+
 ## [1.7] — 2026-10-25
 
 ### 官方数据上网检索与落地(用户授权联网检索, 全部注明出处)

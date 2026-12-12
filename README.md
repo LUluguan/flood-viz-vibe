@@ -45,7 +45,7 @@ uvicorn app:app --host 127.0.0.1 --port 8001
          真实事件管线: 卫星影像 → UNet 水体提取 → 边界水位反演 → 水深
 ```
 
-前端资源(Cesium 1.95 / ECharts 5.5)已本地化到 `web/`,不依赖 jsdelivr CDN;仅天地图底图需联网(三源底图可切换容错)。
+前端资源(Cesium 1.95 / ECharts 5.5)已本地化到 `frontend/assets/`,不依赖 jsdelivr CDN;仅天地图底图需联网(三源底图可切换容错)。
 
 ## 演示流程
 
@@ -73,15 +73,23 @@ uvicorn app:app --host 127.0.0.1 --port 8001
 **对标水利数字孪生「四预」体系**(水利部 94 项先行先试的功能话语,本平台四预齐备):
 **预报**(P-III 设计暴雨 + Gumbel 重现期拟合,自定义雨量即输即得)→ **预警**(淹没面积/分区占比自动分级蓝黄橙红 + 订阅触达)→ **预演**(在线模拟任意雨量/径流系数实时推演,双屏对比工程方案)→ **预案**(A* 避水疏散、避难场所、孤岛待援、关键设施清单)。
 
-## 目录结构(2026-10 工程化整理)
+## 目录结构(2026-10 工程化整理; 2026-12 后端/前端分层)
 
 ```
-app.py / store.py / pipeline_config.py / flood_render.py / proj_fix.py   服务层(FastAPI) + 共享常量/渲染/修复
-sat_data.py / unet_apply.py / unet_model.py / sar_change.py              共享库(服务层/测试/管线三方 import)
-welcome.html / index.html / dashboard.html / realevent.html / unet.html
-        / analysis.html / compare.html / mobile.html / login.html / thematic.html   前端入口页(根路径静态服务)
-web/                    本地化前端资源(Cesium 1.95 + ECharts 5.5 + common.js)
-web/data/               前端生成数据(*_data.js / buildings_3d*.js / flood_*.js / flood_depth_*y.png)
+app.py                  兼容入口: 转发到 backend/floodviz/app.py(uvicorn app:app 与 `import app` 不变)
+backend/
+│  floodviz/app.py      服务层 HTTP 端点(FastAPI): 路由 / 鉴权 / 存储接线 / 外部服务调用
+│  floodviz/paths.py    仓库根路径唯一来源
+│  floodviz/core/       clock(北京时间) / config(全仓常量) / support(请求守卫+缓存)
+│                       / externals(出网唯一出口) / render(水深色带) / proj_fix(PROJ 修复)
+│  floodviz/domain/     terrain(数据加载, 可替换的数据源接缝) / kernel(多洼地浴缸法内核)
+│                       / impact / warning / evacuation / thematic / rain / sim
+│  floodviz/storage/    store(JSON 持久化) / subscription(订阅确认)
+│  floodviz/ml/         model / apply / change / satellite(UNet 与卫星数据)
+frontend/
+│  pages/               12 个入口页(对外 URL 仍是 /index.html 等, 由服务端显式路由转发)
+│  assets/              本地化前端资源(Cesium 1.95 + ECharts 5.5 + common.js)
+│  assets/data/         前端生成数据(*_data.js / buildings_3d*.js / flood_*.js / flood_depth_*y.png)
 pipeline/               数据管线(按序手动执行): prep_precip → prep_return_period → prep_design_storm
                         → fetch_dem → bathtub_flood → load_flood_pg → export_*; UNet: train/eval/infer;
                         真实事件: realevent_beijiang(下载卫星影像→UNet→水位反演→导出)
@@ -137,7 +145,7 @@ python pipeline/prep_design_storm.py    # P-III 24h 设计暴雨 → flood_out/d
 python pipeline/fetch_dem.py            # 拉取 GLO-30 研究区窗口
 python pipeline/bathtub_flood.py        # 浴缸法 → 水深/淹没范围/scenarios
 python pipeline/load_flood_pg.py        # 结果入库 PostGIS
-python pipeline/export_web.py           # 导出前端数据(web/data/)
+python pipeline/export_web.py           # 导出前端数据(frontend/assets/data/)
 python pipeline/train_unet.py           # 训练 UNet(CPU 子集示例)
 python pipeline/realevent_beijiang.py   # 真实事件管线(需联网下载卫星影像)
 ```
