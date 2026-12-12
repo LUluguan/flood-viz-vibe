@@ -7,9 +7,7 @@ pipeline_config.py — 全仓共用的研究区与算法常量(唯一权威定�
 cell_area_m2 只用 math + affine 属性), 可在任何模块任何时机安全导入。
 """
 import math
-import os
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
 
 # ===== 研究区(珠江新城/广州塔) =====
 LON_MIN, LON_MAX = 113.30, 113.34

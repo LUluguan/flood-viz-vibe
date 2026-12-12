@@ -59,7 +59,7 @@ def _put(root, rel, content=b"sample"):
 def source(tmp_path):
     root = tmp_path / "source"
     root.mkdir()
-    for rel in ("app.py", "new_first_party.py", "pipeline/new_stage.py",
+    for rel in ("app.py", "backend/floodviz/app.py", "new_first_party.py", "pipeline/new_stage.py",
                 "deploy/watchdog.bat", "tools/helper.py", "tests/test_small.py",
                 "docs/部署说明.md", "web/echarts.min.js", "web/config.example.js",
                 "web/data/flood_depth_100y.png", "flood_out/flood_tiles/9/2/3.png",
@@ -97,7 +97,7 @@ def test_manifest_whitelist_has_runtime_tiles_and_new_modules(sync, source):
     tracked = [*BAD_PATHS, "docs/部署说明.md"]
     manifest = sync.build_manifest(source, tracked_files=tracked)
     assert set(manifest) == {
-        "app.py", "new_first_party.py", "pipeline/new_stage.py", "deploy/watchdog.bat",
+        "app.py", "backend/floodviz/app.py", "new_first_party.py", "pipeline/new_stage.py", "deploy/watchdog.bat",
         "tools/helper.py", "tests/test_small.py", "docs/部署说明.md", "web/echarts.min.js",
         "web/config.example.js", "web/data/flood_depth_100y.png",
         "flood_out/flood_tiles/9/2/3.png", "flood_out/scenarios.json", "dem/study_dtm.tif",
@@ -310,6 +310,15 @@ def test_empty_source_and_nested_destination_are_refused(sync, source, tmp_path)
     assert not (source / "web" / "output").exists()
 
 
+@pytest.mark.parametrize("destination", ["web/output", "Web/output", "WEB/output", ".Git/hooks", ".GIT/x"])
+def test_nested_destination_cannot_dodge_scope_check_by_case(sync, source, destination):
+    """Windows 文件系统不区分大小写: 只按原始大小写比较作用域名时, <root>\\Web\\output 会被放行,
+    交付目录随即逐次嵌套自复制进 web/ 作用域。"""
+    with pytest.raises(ValueError, match="overlaps"):
+        sync.sync_delivery(source, source / destination)
+    assert not (source / destination).exists()
+
+
 def test_compose_defaults_local_safe_and_persistent():
     compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
     service = compose["services"]["floodviz"]
@@ -354,11 +363,34 @@ def test_dependency_layers_and_ci_gate():
     assert set(ci["jobs"]["test"]["strategy"]["matrix"]["os"]) == {"windows-latest", "ubuntu-latest"}
     steps = ci["jobs"]["test"]["steps"]
     commands = "\n".join(str(step.get("run", "")) for step in steps)
-    assert "--cov=app" in commands and "--cov=store" in commands and "--cov-fail-under=80" in commands
+    assert "--cov=backend" in commands and "--cov-fail-under=80" in commands
     assert "bandit" in commands and "pip_audit" in commands and "pip check" in commands
     assert commands.index("-r requirements-cpu.txt") < commands.index("-r requirements-dev.txt")
     assert "secrets." not in json.dumps(ci)
     assert "schedule" not in ci.get("on", ci.get(True, {}))
+
+
+def test_ci_lists_cover_every_backend_module():
+    """backend/floodviz 下每个第一方模块都必须被 CI 的 ruff / 覆盖率 / bandit 覆盖到。
+    2026-12 复查: service_support 与 subscription_service 曾被遗漏; 目录分层后最容易漏的也是这里——
+    漏出覆盖率清单的代码会直接从门槛的分母里消失。"""
+    steps = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]["test"]["steps"]
+    commands = {step.get("name", ""): str(step.get("run", "")).split() for step in steps if "run" in step}
+
+    def tokens(prefix):
+        return set(next(value for name, value in commands.items() if name.startswith(prefix)))
+
+    ruff, cov, bandit = tokens("Ruff"), tokens("Offline"), tokens("Bandit")
+    modules = sorted(ROOT.glob("backend/floodviz/**/*.py"))
+    assert len(modules) >= 20, "backend/floodviz 第一方模块数量异常: %s" % len(modules)
+    missing = []
+    if "backend/" not in ruff:
+        missing.append("ruff 缺 backend/")
+    if "--cov=backend" not in cov:
+        missing.append("覆盖率缺 --cov=backend")
+    if not any(token.rstrip("/") == "backend" for token in bandit):
+        missing.append("bandit 缺 backend")
+    assert not missing, "CI 清单未覆盖 backend/floodviz(.github/workflows/ci.yml): %s" % missing
 
 
 def test_windows_setup_has_optional_dev_and_watchdog_uses_project_venv():

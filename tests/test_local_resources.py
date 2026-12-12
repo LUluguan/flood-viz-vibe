@@ -5,9 +5,12 @@ import os
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES = ["index.html", "dashboard.html", "flood.html", "realevent.html", "unet.html",
-         "welcome.html", "login.html", "mobile.html", "analysis.html", "compare.html",
-         "thematic.html"]
+PAGES = ["frontend/pages/index.html", "frontend/pages/dashboard.html", "frontend/pages/flood.html", "frontend/pages/realevent.html", "frontend/pages/unet.html",
+         "frontend/pages/welcome.html", "frontend/pages/login.html", "frontend/pages/mobile.html", "frontend/pages/analysis.html", "frontend/pages/compare.html",
+         "frontend/pages/thematic.html"]
+# 本地私有凭据(gitignore, 不随仓库/镜像/交付包分发): 干净检出上必然缺失, 不算断链;
+# 但引用它的页面必须能在没有凭据时继续初始化(window.FLOOD_KEYS 守卫), 这一点在此守护。
+OPTIONAL_LOCAL = {"frontend/assets/config.local.js"}
 
 def test_local_resources():
     for p in PAGES:
@@ -23,11 +26,15 @@ def test_local_resources():
             if ref.startswith(("http", "//", "data:", "/api/")):
                 continue
             target = ref.lstrip("/")
+            if target in OPTIONAL_LOCAL:
+                assert "window.FLOOD_KEYS &&" in html, \
+                    "%s 引用可选的 %s 却未对缺失情况做降级保护" % (p, ref)
+                continue
             assert os.path.exists(os.path.join(ROOT, target)), \
                 "%s 引用的本地资源缺失: %s" % (p, ref)
-    assert os.path.exists(os.path.join(ROOT, "web", "cesium", "Cesium.js"))
-    assert os.path.exists(os.path.join(ROOT, "web", "cesium", "Workers", "cesiumWorkerBootstrapper.js"))
-    assert os.path.exists(os.path.join(ROOT, "web", "echarts.min.js"))
+    assert os.path.exists(os.path.join(ROOT, "frontend", "assets", "cesium", "Cesium.js"))
+    assert os.path.exists(os.path.join(ROOT, "frontend", "assets", "cesium", "Workers", "cesiumWorkerBootstrapper.js"))
+    assert os.path.exists(os.path.join(ROOT, "frontend", "assets", "echarts.min.js"))
     print("本地资源检查 OK(11 页无 CDN, 页面本地脚本引用全部存在)")
 
 if __name__ == "__main__":

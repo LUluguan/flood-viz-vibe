@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>广东降雨洪涝三维可视化 · 珠江新城</title>
-  <link rel="stylesheet" href="/web/cesium/Widgets/widgets.css" />
+  <link rel="stylesheet" href="/frontend/assets/cesium/Widgets/widgets.css" />
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body, #cesiumContainer { width: 100%; height: 100%; overflow: hidden; font-family: 'Microsoft YaHei', sans-serif; }
@@ -21,6 +21,7 @@
       font-size: 13px; font-weight: 600; text-align: center; transition: all .15s; }
     .btn:hover { background: rgba(79,195,247,0.2); }
     .btn.active { background: #0288d1; color: #fff; border-color: #4fc3f7; box-shadow: 0 0 12px rgba(79,195,247,0.5); }
+    .btn[data-busy="1"], #onlineRun[data-busy="1"] { opacity: 0.55; cursor: wait; }
     .stats { background: rgba(255,255,255,0.04); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
     .stat { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.08); }
     .stat:last-child { border-bottom: none; }
@@ -351,17 +352,17 @@
     </div>
   </div>
 
-  <script src="web/common.js"></script>
-  <script src="/web/cesium/Cesium.js"></script>
-<script src="/web/config.local.js"></script>
-  <script src="web/data/buildings_3d.js"></script>
-  <script src="web/data/buildings_3d_extra.js"></script>
-  <script src="web/data/realevent_data.js"></script>
+  <script src="frontend/assets/common.js"></script>
+  <script src="/frontend/assets/cesium/Cesium.js"></script>
+<script src="/frontend/assets/config.local.js"></script>
+  <script src="frontend/assets/data/buildings_3d.js"></script>
+  <script src="frontend/assets/data/buildings_3d_extra.js"></script>
+  <script src="frontend/assets/data/realevent_data.js"></script>
   <script>
     if (window.FLOOD_KEYS && window.FLOOD_KEYS.ion) {
-  Cesium.Ion.defaultAccessToken = window.FLOOD_KEYS.ion;   // Ion token 在 web/config.local.js(gitignore)
+  Cesium.Ion.defaultAccessToken = window.FLOOD_KEYS.ion;   // Ion token 在 frontend/assets/config.local.js(gitignore)
 }
-    var TDT_KEY = (window.FLOOD_KEYS && window.FLOOD_KEYS.tdt) || '';   // key 在 web/config.local.js(已 gitignore); 模板: config.example.js
+    var TDT_KEY = (window.FLOOD_KEYS && window.FLOOD_KEYS.tdt) || '';   // key 在 frontend/assets/config.local.js(已 gitignore); 模板: config.example.js
 
     var viewer = new Cesium.Viewer('cesiumContainer', {
       baseLayerPicker: false, animation: false, timeline: false, geocoder: false,
@@ -855,7 +856,7 @@
           flyToRealEvent();
         }
       }).catch(function(e) {
-        document.getElementById('status').innerHTML = '⚠ 事件数据加载失败: ' + ((e && e.message) || e);
+        document.getElementById('status').innerHTML = '⚠ 事件数据加载失败: ' + FLOOD.esc((e && e.message) || e);
       });
     }
     function loadEvents() {
@@ -1002,7 +1003,7 @@
         }).then(function(fc) { build(fc, 'api'); })
           .catch(function(e) {
             if (seq === waterReqSeq) {
-              document.getElementById('status').innerHTML = '⚠ 加载失败: ' + ((e && e.message) || '网络错误');
+              document.getElementById('status').innerHTML = '⚠ 加载失败: ' + FLOOD.esc((e && e.message) || '网络错误');
               hideLoading();
             }
           });
@@ -1267,10 +1268,10 @@
     // ===== 72h 降雨预报推演(Open-Meteo 预报驱动, 对标§四10) =====
     document.getElementById('fcBtn').onclick = function() {
       var btn = this;
-      btn.disabled = true;
+      if (!FLOOD.beginBusy(btn)) return;   // div 没有 disabled 语义: 请求进行中忽略重复点击
       document.getElementById('status').innerHTML = '正在获取 72h 降雨预报(Open-Meteo)并推演内涝…';
       fetch('/api/forecast_flood?c=' + curC()).then(function(r) { return r.json(); }).then(function(d) {
-        btn.disabled = false;
+        FLOOD.endBusy(btn);
         if (d.error) throw new Error(d.error);
         var tl = (d.series || []).map(function(s) {
           return 'T+' + s.t_h + 'h ' + s.rain_cum_mm + 'mm→' + s.flooded_area_km2 + 'km²(' + s.city_level + ')';
@@ -1281,8 +1282,8 @@
           '🌧 72h 预报推演(源: ' + d.source + '): ' + tl +
           ' · 最不利 T+' + d.worst_t_h + 'h(预报有不确定性, 供趋势参考)';
       }).catch(function(e) {
-        btn.disabled = false;
-        document.getElementById('status').innerHTML = '⚠ 预报推演失败: ' + ((e && e.message) || '网络错误');
+        FLOOD.endBusy(btn);
+        document.getElementById('status').innerHTML = '⚠ 预报推演失败: ' + FLOOD.esc((e && e.message) || '网络错误');
       });
     };
     function renderOnlineStats(d) {
@@ -1314,11 +1315,11 @@
       }
       var c = curC();
       var btn = document.getElementById('onlineRun');
-      btn.disabled = true;
+      if (!FLOOD.beginBusy(btn)) return;   // 同上
       var seq = ++onlineSeq;
       showLoading();
       fetch('/api/online_sim?rain_mm=' + v + '&c=' + c + '&drain_mm=' + curDrain()).then(function(r) { return r.json(); }).then(function(d) {
-        btn.disabled = false;
+        FLOOD.endBusy(btn);
         if (seq !== onlineSeq) return;
         if (d.error) throw new Error(d.error);
         lastSim = { features: d.extent.features || [], W: d.water_level_m };
@@ -1330,9 +1331,9 @@
           '在线模拟完成: ' + v + 'mm(C=' + c + ') → 水位 ' + d.water_level_m + 'm, ' + (d.extent.features || []).length + ' 个淹没斑块';
         hideLoading();
       }).catch(function(e) {
-        btn.disabled = false;
+        FLOOD.endBusy(btn);
         if (seq !== onlineSeq) return;
-        document.getElementById('status').innerHTML = '⚠ 在线模拟失败: ' + ((e && e.message) || '网络错误');
+        document.getElementById('status').innerHTML = '⚠ 在线模拟失败: ' + FLOOD.esc((e && e.message) || '网络错误');
         hideLoading();
       });
     }
@@ -1372,6 +1373,12 @@
           setTimeout(function() { runEvacuation(curT || last.return_period_y); }, 1200);
         }
       } catch (e) {}
+    }).catch(function(e) {
+      // 场景列表是首页的入口数据: 加载失败必须说出来, 否则页面没有任何按钮也没有任何提示
+      var box = document.getElementById('btns');
+      if (box) box.innerHTML = '';
+      document.getElementById('status').innerHTML =
+        '⚠ 重现期场景加载失败: ' + FLOOD.esc((e && e.message) || '网络错误') + '(确认服务已启动后刷新页面)';
     });
 
     loadEvents();     // 真实事件注册表(多事件)
@@ -1509,7 +1516,7 @@
             { offset: new Cesium.HeadingPitchRange(Cesium.Math.toRadians(-22), Cesium.Math.toRadians(-55), 6500), duration: 1.4 });
         }
       }).catch(function(e) {
-        document.getElementById('status').innerHTML = '⚠ 疏散分析失败: ' + ((e && e.message) || e);
+        document.getElementById('status').innerHTML = '⚠ 疏散分析失败: ' + FLOOD.esc((e && e.message) || e);
         btn.classList.remove('active');
       });
     }
@@ -1697,12 +1704,12 @@
     document.getElementById('cascadeBtn').onclick = function() {
       if (typeof curT !== 'number') { return; }
       var btn = this;
-      btn.disabled = true;
+      if (!FLOOD.beginBusy(btn)) return;   // div 没有 disabled 语义: 请求进行中忽略重复点击
       FLOOD.getJSON('/api/cascade?return_period=' + curT).then(function(d) {
-        btn.disabled = false;
+        FLOOD.endBusy(btn);
         renderCascade(d);
       }).catch(function(e) {
-        btn.disabled = false;
+        FLOOD.endBusy(btn);
         document.getElementById('status').innerHTML = '⚠ 设施连锁分析失败: ' + FLOOD.esc((e && e.message) || '网络错误');
       });
     };

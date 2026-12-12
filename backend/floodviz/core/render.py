@@ -9,7 +9,7 @@ flood_render.py — 水深渲染共享实现(色带 + 淹没掩膜), 唯一权�
 import numpy as np
 from PIL import Image
 
-from pipeline_config import DEPTH_CAP, DEPTH_THRESH
+from backend.floodviz.core.config import DEPTH_CAP, DEPTH_THRESH
 
 
 def colorize_depth(depth, land=None):

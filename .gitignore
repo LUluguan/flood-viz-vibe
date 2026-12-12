@@ -26,7 +26,7 @@ tmp_*
 .claude/
 .env
 # 本地私有凭据(天地图 key / Ion token), 只进交付包不入仓库; 行尾不可写注释(git 不支持)
-web/config.local.js
+frontend/assets/config.local.js
 
 # ===== 真实事件模块: 可再生成的下载缓存 =====
 realevent_out/**/_cache.npz

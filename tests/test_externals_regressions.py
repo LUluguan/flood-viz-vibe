@@ -17,9 +17,9 @@ import pytest
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import externals
-import sar_change
-import sat_data
+from backend.floodviz.core import externals as externals
+from backend.floodviz.ml import change as sar_change
+from backend.floodviz.ml import satellite as sat_data
 
 
 @pytest.fixture(autouse=True)
@@ -160,6 +160,42 @@ def test_openmeteo_network_failure_falls_back(monkeypatch, failure):
     monkeypatch.setattr(requests, "get", Mock(side_effect=failure) if isinstance(failure, Exception)
                         else Mock(return_value=failure))
     assert externals.fetch_openmeteo() is None
+
+
+@pytest.mark.parametrize("failure", [requests.ConnectionError("offline"), requests.Timeout("slow"),
+                                     response({}, 503), response({}, 429)])
+def test_openmeteo_no_response_backs_off(monkeypatch, failure):
+    """拿不到响应(超时/连接失败/HTTP 错误)时短时退避: 失败后持锁串行各等一次超时,
+    40 个并发请求足以占满线程池。退避只影响何时重试, 对外仍一律返回 None。"""
+    clock = [1000.0]
+    monkeypatch.setattr(externals.time, "monotonic", lambda: clock[0])
+    get = Mock(side_effect=failure) if isinstance(failure, Exception) else Mock(return_value=failure)
+    monkeypatch.setattr(requests, "get", get)
+    assert externals.fetch_openmeteo() is None
+    assert externals.fetch_openmeteo() is None
+    assert get.call_count == 1                     # 退避窗口内不再出网
+    clock[0] += externals._OM_FAIL_BACKOFF_S + 1
+    assert externals.fetch_openmeteo() is None
+    assert get.call_count == 2                     # 窗口过后恢复尝试
+
+
+def test_openmeteo_backoff_recovers_when_service_returns(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(externals.time, "monotonic", lambda: clock[0])
+    get = Mock(side_effect=[requests.Timeout("offline"), response(hourly())])
+    monkeypatch.setattr(requests, "get", get)
+    assert externals.fetch_openmeteo() is None
+    clock[0] += externals._OM_FAIL_BACKOFF_S + 1
+    assert externals.fetch_openmeteo()["precip"][0] == 0.25
+    assert get.call_count == 2
+
+
+def test_openmeteo_backoff_never_outlives_requested_ttl(monkeypatch):
+    """cache_s=0 的强制刷新语义不被退避改写。"""
+    monkeypatch.setattr(requests, "get", Mock(side_effect=requests.Timeout("offline")))
+    assert externals.fetch_openmeteo(cache_s=0) is None
+    assert externals.fetch_openmeteo(cache_s=0) is None
+    assert requests.get.call_count == 2
 
 
 def test_notify_due_concurrent_key_only_one_true(tmp_path):
@@ -445,7 +481,7 @@ def test_llm_transport_failure_returns_fallback(monkeypatch, failure):
 
 
 def test_llm_malformed_actual_transport_keeps_app_rule_fallback(monkeypatch):
-    import app
+    from backend.floodviz import app as app
     from fastapi.testclient import TestClient
     monkeypatch.setattr(app, "LLM_CFG", {"api_key": "fake", "base_url": "https://example.invalid", "model": "m"})
     monkeypatch.setattr(app, "llm_chat", externals.llm_chat)
@@ -580,6 +616,7 @@ def test_cog_window_nodata_transform_and_resampling(monkeypatch, resampling):
     src.crs = CRS.from_epsg(4326)
     src.transform = from_origin(0, 4, 1, 1)
     src.nodata = -32768
+    src.width, src.height = 4, 4      # 与栅格范围求交, 判断 bbox 是否落在栅格外
     src.read.return_value = np.array([[1, -32768], [3, 4]], dtype="int16")
     opened = Mock()
     opened.__enter__ = Mock(return_value=src)

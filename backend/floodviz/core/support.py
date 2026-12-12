@@ -137,7 +137,7 @@ class RequestGuardMiddleware:
             if exceeded:
                 await reject(413, '请求体超过上限')
                 return
-            import store
+            from backend.floodviz.storage import store as store
             if isinstance(exc, getattr(store, 'StoreUnavailable', ())):
                 _log.warning('存储不可用 request_id=%s path=%s', request_id, path)
                 await reject(503, '存储暂时不可用，请联系维护者')

@@ -8,19 +8,34 @@ BASE_CDN = "https://cdn.jsdelivr.net/npm"
 DATA_CDN = "https://data.jsdelivr.com/v1/packages/npm"
 CESIUM_VER = "1.95.0"
 ECHARTS_VER = "5.5.0"
-WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
+WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "frontend", "assets")
+
+
+def _relpath(path):
+    # 相对 web/ 显示: 仓库不在当前盘符(或 cwd 不同盘)时, 不带基准的 relpath 会直接抛 ValueError
+    return os.path.relpath(path, os.path.abspath(WEB))
 
 
 def download(url, dest):
     if os.path.exists(dest):
-        print("skip", os.path.relpath(dest))
+        print("skip", _relpath(dest))
         return
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     r = requests.get(url, timeout=120)
     r.raise_for_status()
-    with open(dest, "wb") as f:
-        f.write(r.content)
-    print("ok  ", os.path.relpath(dest), len(r.content), "B")
+    # 先写临时文件再原子替换: 写到一半的残缺文件不能留在 dest —— 下次运行会被上面的 skip 分支永久跳过
+    partial = dest + ".part"
+    try:
+        with open(partial, "wb") as f:
+            f.write(r.content)
+        os.replace(partial, dest)
+    except BaseException:
+        try:
+            os.remove(partial)
+        except OSError as e:
+            print("warn: 临时文件清理失败", partial, e)
+        raise
+    print("ok  ", _relpath(dest), len(r.content), "B")
 
 
 def main():

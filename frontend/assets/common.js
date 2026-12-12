@@ -69,10 +69,34 @@
     });
   }
 
+  // <div class="btn"> 没有 disabled 语义: el.disabled = true 只是挂了个普通属性, 挡不住重复点击。
+  // 异步按钮改用进行中标记。beginBusy 返回 false 表示上一次请求还没结束, 调用方应直接返回。
+  function beginBusy(el) {
+    if (!el) return true;
+    if (el.getAttribute("data-busy") === "1") return false;
+    el.setAttribute("data-busy", "1");
+    return true;
+  }
+  function endBusy(el) {
+    if (el) el.removeAttribute("data-busy");
+  }
+
+  // 推理上传的本地预检(与 app.py 的 MAX_PREDICT_BYTES = 64MB 一致; 服务端仍会独立校验):
+  // 返回不给上传的原因文案, 可以上传返回 null。省得整份文件传完才被服务端拒绝。
+  function geoTiffProblem(file) {
+    if (!file) return "请先选择 5 波段 GeoTIFF 文件";
+    if (!/\.tiff?$/i.test(file.name)) return "仅支持 .tif / .tiff 格式的 5 波段 GeoTIFF";
+    if (file.size > 64 * 1024 * 1024) return "文件超过 64MB 上限, 请裁剪或降采样后再上传";
+    return null;
+  }
+
   global.FLOOD = {
     CFG: CFG,
     getJSON: getJSON,
     esc: esc,
+    beginBusy: beginBusy,
+    endBusy: endBusy,
+    geoTiffProblem: geoTiffProblem,
     WARN_STYLE: WARN_STYLE,
     warnLevelByArea: warnLevelByArea,
     basemapFallback: basemapFallback

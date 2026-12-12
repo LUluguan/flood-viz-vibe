@@ -2,7 +2,7 @@
 import os, sys, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.chdir(sys.path[0])
-import sar_change
+from backend.floodviz.ml import change as sar_change
 
 def test_change_mask():
     base = np.full((32, 32), 12.0, dtype="float32")          # 陆地 dB

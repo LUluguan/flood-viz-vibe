@@ -76,8 +76,8 @@
     </div>
   </div>
 
-  <script src="web/common.js"></script>
-  <script src="web/data/unet_samples.js"></script>
+  <script src="frontend/assets/common.js"></script>
+  <script src="frontend/assets/data/unet_samples.js"></script>
   <script>
     var grid = document.getElementById('grid');
     UNET_SAMPLES.forEach(function(s) {
@@ -114,9 +114,11 @@
     function doPredict() {
       var f = document.getElementById('f').files[0];
       if (!f) { alert('请先选择 5 波段 GeoTIFF 文件'); return; }
+      var r = document.getElementById('upResult');
+      var problem = FLOOD.geoTiffProblem(f);
+      if (problem) { r.innerHTML = '<span style="color:#ff6b6b">' + problem + '</span>'; return; }
       var fd = new FormData();
       fd.append('file', f);
-      var r = document.getElementById('upResult');
       r.innerHTML = '<span style="color:#9fb3cc">推理中...</span>';
       fetch('/api/predict', { method: 'POST', body: fd }).then(function(resp) {
         if (!resp.ok) return resp.json().then(function(e) { throw new Error(e.error || resp.status); });
@@ -125,7 +127,8 @@
         var url = URL.createObjectURL(blob);
         r.innerHTML = '<img src="' + url + '"><div style="color:#7f9bb8;font-size:12px;margin-top:6px">水体掩膜(白=水体)</div>';
       }).catch(function(e) {
-        r.innerHTML = '<span style="color:#ff6b6b">失败: ' + e.message + '</span>';
+        // 错误文案可能来自服务端/浏览器(含响应片段), 进 innerHTML 前转义
+        r.innerHTML = '<span style="color:#ff6b6b">失败: ' + FLOOD.esc((e && e.message) || e) + '</span>';
       });
     }
   </script>

@@ -12,7 +12,7 @@ from PIL import Image
 import torch
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # pipeline/ 子目录: 仓库根入 path(共享模块 pipeline_config/proj_fix/...)
-from unet_model import UNet
+from backend.floodviz.ml.model import UNet
 
 
 def main():

@@ -8,8 +8,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
 from fastapi.testclient import TestClient
-import app
-import store
+from backend.floodviz import app as app
+from backend.floodviz.storage import store as store
 
 
 def test_write_failure_returns_503_not_400():
@@ -143,7 +143,7 @@ def test_tile_flood_band_shared():
     """ARC-01d 守护: XYZ 瓦片色带必须复用 flood_render 唯一实现。
     tile_flood.py 曾自持 12 行渐变(改色带时瓦片静默保持旧配色), 阈值同源守不住这条。"""
     src = open(os.path.join(ROOT, "tools", "tile_flood.py"), encoding="utf-8").read()
-    assert "from flood_render import" in src, "tile_flood 应 import flood_render 色带"
+    assert "from backend.floodviz.core.render import" in src, "tile_flood 应 import flood_render 色带"
     for lit in ("166", "227", "255.0 - 153.0"):
         assert lit not in src, "tile_flood 仍自持色带字面量: %s" % lit
     print("tile_flood 色带已共享 flood_render OK")
@@ -158,7 +158,14 @@ def test_prep_design_storm_runs(tmp_path):
     (tmp_path / "pipeline").mkdir()
     (tmp_path / "flood_out").mkdir()
     shutil.copy2(os.path.join(ROOT, "pipeline", "prep_design_storm.py"), tmp_path / "pipeline")
-    shutil.copy2(os.path.join(ROOT, "pipeline_config.py"), tmp_path)
+    # 2026-12 分层后脚本 import backend.floodviz.core.config: 在 tmp 里复刻最小包结构
+    for pkg in ("backend", "backend/floodviz", "backend/floodviz/core"):
+        (tmp_path / pkg).mkdir(parents=True)
+        (tmp_path / pkg / "__init__.py").write_text("", encoding="utf-8")
+    shutil.copy2(os.path.join(ROOT, "backend", "floodviz", "paths.py"),
+                 tmp_path / "backend" / "floodviz" / "paths.py")
+    shutil.copy2(os.path.join(ROOT, "backend", "floodviz", "core", "config.py"),
+                 tmp_path / "backend" / "floodviz" / "core" / "config.py")
     r = subprocess.run([sys.executable, str(tmp_path / "pipeline" / "prep_design_storm.py")],
                        capture_output=True, cwd=tmp_path,
                        env=dict(os.environ, PYTHONPATH=str(tmp_path), PYTHONIOENCODING="utf-8"))

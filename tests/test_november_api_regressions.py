@@ -10,8 +10,9 @@ import pytest
 import tifffile
 from fastapi.testclient import TestClient
 
-import app
-import store
+from backend.floodviz import app as app
+from backend.floodviz.domain import terrain as flood_terrain  # 数据源接缝(_load_depth_tif/建筑表)的打桩目标: 必须作用于定义所在模块
+from backend.floodviz.storage import store as store
 
 
 @pytest.mark.parametrize('step', [5, 10, 15])
@@ -72,7 +73,7 @@ def test_upload_content_length_rejected_before_read():
 
 
 def test_chunked_upload_rejected_before_endpoint_consumption():
-    from service_support import RequestGuardMiddleware
+    from backend.floodviz.core.support import RequestGuardMiddleware
     consumed = []
     async def downstream(scope, receive, send):
         while True:
@@ -148,7 +149,7 @@ def test_unknown_store_schema_is_json_failure():
 def test_unhandled_defect_has_json_request_id(monkeypatch):
     def broken(*args, **kwargs):
         raise ValueError('internal secret must not be exposed')
-    monkeypatch.setattr(app, '_load_depth_tif', broken)
+    monkeypatch.setattr(flood_terrain, '_load_depth_tif', broken)
     response = TestClient(app.app, raise_server_exceptions=False).get('/api/cascade')
     assert response.status_code == 500
     assert response.json()['request_id']
@@ -174,10 +175,10 @@ def test_multipolygon_buildings_keep_all_exterior_area_and_skip_holes(monkeypatc
             [[[114, 24], [114.001, 24], [114.001, 24.001], [114, 24.001], [114, 24]]]]}}]}
     path = tmp_path / 'gz_tower_buildings.geojson'
     path.write_text(json.dumps(data), encoding='utf-8')
-    monkeypatch.setattr(app, 'ROOT', str(tmp_path))
-    monkeypatch.setattr(app, '_bld_m', app._Memo())
+    monkeypatch.setattr(flood_terrain, 'ROOT', str(tmp_path))
+    monkeypatch.setattr(flood_terrain, '_bld_m', app._Memo())
     rows = app._get_buildings()
-    assert rows, (app.ROOT, data)
+    assert rows, (flood_terrain.ROOT, data)
     row = rows[0]
     expected = (app._ring_area_m2(data['features'][0]['geometry']['coordinates'][0][0], 23.0005)
                 - app._ring_area_m2(data['features'][0]['geometry']['coordinates'][0][1], 23.0005)

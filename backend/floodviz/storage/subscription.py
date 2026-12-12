@@ -7,7 +7,8 @@ import secrets
 import time
 from urllib.parse import urlsplit
 
-import store
+from backend.floodviz.storage import store as store
+from backend.floodviz.core import clock as app_clock
 
 
 def normalize_zone(value):
@@ -18,6 +19,14 @@ def normalize_zone(value):
     if not match:
         raise ValueError('分区须为区1至区9或全部')
     return '区' + match.group(1)
+
+
+def drop_expired_pending(rows, now):
+    """剔除从未确认且确认期已过的登记。已确认的不动; 没有有效期信息的历史记录也不动。"""
+    return [row for row in rows if not (
+        row.get('confirmed') is False
+        and type(row.get('confirm_expires')) in (int, float)
+        and math.isfinite(row['confirm_expires']) and row['confirm_expires'] < now)]
 
 
 def public_base_url(value):
@@ -39,9 +48,12 @@ def prepare_registration(email, zone):
         row = next((x for x in rows if x['email'].casefold() == email.casefold()), None)
         if row is None:
             if len(rows) >= store.SUBSCRIBER_CAP:
+                # 容量已满先清理无人认领的过期登记, 否则满表的过期记录会把订阅入口永久锁死
+                rows[:] = drop_expired_pending(rows, time.time())
+            if len(rows) >= store.SUBSCRIBER_CAP:
                 raise OverflowError('订阅数已达上限')
             row = {'email': email, 'zone': zone, 'confirmed': False,
-                   'created_at': time.strftime('%Y-%m-%d %H:%M:%S')}
+                   'created_at': app_clock.now_text()}
             rows.append(row)
         row.update(pending_zone=zone, confirm_hash=hashlib.sha256(confirm.encode()).hexdigest(),
                    confirm_expires=time.time() + 86400)

@@ -105,9 +105,9 @@
     </div>
   </div>
 
-  <script src="web/common.js"></script>
-  <script src="/web/echarts.min.js"></script>
-  <script src="web/data/unet_samples.js"></script>
+  <script src="frontend/assets/common.js"></script>
+  <script src="/frontend/assets/echarts.min.js"></script>
+  <script src="frontend/assets/data/unet_samples.js"></script>
   <script>
     var scenes = [], rainData = null, hist = null, cur = null;
     var cDepthChart = null, cWarnChart = null, cZoneChart = null;
@@ -310,15 +310,16 @@
       loadZone(T);
     }
 
+    // 非 2xx 直接抛错(FLOOD.getJSON 检查 r.ok), 不再把错误体当成数据表渲染
     Promise.all([
-      fetch('/api/scenarios').then(function(r){return r.json();}),
-      fetch('/api/monthly_rain').then(function(r){return r.json();}),
-      fetch('/api/depth_hist').then(function(r){return r.json();})
+      FLOOD.getJSON('/api/scenarios'),
+      FLOOD.getJSON('/api/monthly_rain'),
+      FLOOD.getJSON('/api/depth_hist')
     ]).then(function(res) {
       scenes = res[0]; rainData = res[1]; hist = res[2];
       renderAll();
     }).catch(function(e) {
-      document.getElementById('loading').innerHTML = '加载失败: ' + e.message;
+      document.getElementById('loading').innerHTML = '加载失败: ' + FLOOD.esc((e && e.message) || '网络错误');
     });
   </script>
 
@@ -344,6 +345,8 @@
       var f = document.getElementById('unetFile').files[0];
       if (!f) { alert('请先选择 5 波段 GeoTIFF 文件'); return; }
       var r = document.getElementById('unetUpResult');
+      var problem = FLOOD.geoTiffProblem(f);
+      if (problem) { r.innerHTML = '<span style="color:#ff6b6b">' + problem + '</span>'; return; }
       r.innerHTML = '<span class="msg">推理中...</span>';
       var fd = new FormData(); fd.append('file', f);
       fetch('/api/predict', { method: 'POST', body: fd }).then(function(resp) {
@@ -352,7 +355,8 @@
       }).then(function(blob) {
         r.innerHTML = '<img src="' + URL.createObjectURL(blob) + '">';
       }).catch(function(e) {
-        r.innerHTML = '<span style="color:#ff6b6b">失败: ' + e.message + '</span>';
+        // 错误文案可能来自服务端/浏览器(含响应片段), 进 innerHTML 前转义
+        r.innerHTML = '<span style="color:#ff6b6b">失败: ' + FLOOD.esc((e && e.message) || e) + '</span>';
       });
     }
   </script>

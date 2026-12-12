@@ -15,14 +15,14 @@ uncertainty_bands.py — 重现期情景不确定性带(降雨敏感性分析)
 import json, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import proj_fix  # noqa: F401  PROJ 冲突修复(须在 import rasterio 之前, 同其他栅格脚本)
+from backend.floodviz.core import proj_fix as proj_fix  # noqa: F401  PROJ 冲突修复(须在 import rasterio 之前, 同其他栅格脚本)
 import numpy as np
 import rasterio
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-from pipeline_config import (RUNOFF_COEF, DEPTH_THRESH, CELL_LAT, cell_area_m2,
+from backend.floodviz.core.config import (RUNOFF_COEF, DEPTH_THRESH, CELL_LAT, cell_area_m2,
                              RETURNS_FALLBACK as returns_fallback)  # 唯一权威常量
-from flood_core import DepressionModel   # 多洼地浴缸法唯一实现(对标§四1, 替代本地副本)
+from backend.floodviz.domain.kernel import DepressionModel   # 多洼地浴缸法唯一实现(对标§四1, 替代本地副本)
 DTM_PATH = os.path.join(ROOT, "dem", "study_dtm.tif")
 STORM_JSON = os.path.join(ROOT, "flood_out", "design_storm_24h.json")
 OUT_JSON = os.path.join(ROOT, "flood_out", "uncertainty.json")

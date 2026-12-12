@@ -14,7 +14,7 @@ import time
 import uuid
 
 _log = logging.getLogger("flood.store")
-ROOT = os.path.dirname(os.path.abspath(__file__))
+from backend.floodviz.paths import ROOT
 # 启动时设置 FLOOD_DATA_DIR 即可将三个 store 放入 Docker 命名卷; 不在导入时创建文件。
 DATA_DIR = os.path.abspath(os.environ.get("FLOOD_DATA_DIR") or ROOT)
 

@@ -11,8 +11,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
 from fastapi.testclient import TestClient
-import app
-import store
+from backend.floodviz import app as app
+from backend.floodviz.domain import terrain as flood_terrain  # 数据源接缝的打桩目标: 必须作用于定义所在模块
+from backend.floodviz.storage import store as store
 
 
 # ---------- BE-01: report_status 与并发提交不丢 ----------
@@ -133,7 +134,7 @@ def test_health_store_quarantines_wired():
 
 # ---------- BE-08: assistant 数据缺失守卫 ----------
 def test_assistant_missing_data_guard(monkeypatch):
-    monkeypatch.setattr(app, "_load_depth_tif", lambda T: None)
+    monkeypatch.setattr(flood_terrain, "_load_depth_tif", lambda T: None)
     # 钉住规则引擎兜底分支(.env 有真实 key 时 LLM 会先接管, 其行为由 test_llm_* 覆盖)
     monkeypatch.setattr(app, "LLM_CFG", {"api_key": "", "base_url": "", "model": ""})
     cl = TestClient(app.app)
@@ -174,9 +175,9 @@ def test_scenarios_multi_depression_fields():
 
 # ---------- FE-01/02/03: 前端 token 走请求头 + esc 上移 ----------
 def test_frontend_token_header_regression():
-    idx = open("index.html", encoding="utf-8").read()
-    mob = open("mobile.html", encoding="utf-8").read()
-    cjs = open("web/common.js", encoding="utf-8").read()
+    idx = open("frontend/pages/index.html", encoding="utf-8").read()
+    mob = open("frontend/pages/mobile.html", encoding="utf-8").read()
+    cjs = open("frontend/assets/common.js", encoding="utf-8").read()
     assert "'x-auth-token': tok" in idx or '"x-auth-token": tok' in idx
     assert "auth/me?token=" not in idx
     assert "'x-auth-token': localStorage" in mob or '"x-auth-token": localStorage' in mob
@@ -187,7 +188,7 @@ def test_frontend_token_header_regression():
     assert "waterPrimitive" not in idx, "死代码 waterPrimitive 应已清理"
     # 单点过程线面板
     assert "/api/hydrograph" in idx
-    unet = open("unet.html", encoding="utf-8").read()
+    unet = open("frontend/pages/unet.html", encoding="utf-8").read()
     assert "分区域 IoU" in unet, "by_region 区块应可渲染"
     assert "级验证结论一致)</span>';" not in unet, "unet.html:110 分号截断使 + (m.by_region...) 成为孤立表达式(FE-08)"
 

@@ -48,24 +48,26 @@ jobs:
       - name: Check dependency consistency
         run: python -m pip check > pip-check.txt
       - name: Ruff (syntax and pyflakes)
-        run: python -m ruff check --select E9,F63,F7,F82,F81,F401,F811,F841 app.py store.py pipeline_config.py flood_render.py flood_core.py externals.py tools/ tests/
+        # 2026-12 分层: 服务层在 backend/floodviz(包), 根 app.py 仅兼容转发; 整目录纳入, 新增模块自动覆盖
+        run: >-
+          python -m ruff check --select E9,F63,F7,F82,F81,F401,F811,F841
+          app.py backend/ pipeline/ tools/ tests/
       # Delivery builders run only through tmp_path fixtures, never rewrite the old package/copy.
       - name: Offline tests and first-party coverage gate
         env:
           PYTHONPATH: ${{ github.workspace }}
           FLOOD_DATA_DIR: ${{ runner.temp }}/flood-state
+        # backend/ 整包计入覆盖率分母: 漏掉意味着迁出的代码从门槛里消失
         run: >-
           python -m pytest -q -m "not network" --junitxml=pytest-report.xml
-          --cov=app --cov=store --cov=externals --cov=flood_core --cov=flood_render
-          --cov=pipeline_config --cov=unet_model --cov=unet_apply --cov=sar_change --cov=sat_data
-          --cov=tools.sync_delivery --cov=tools.package_delivery
+          --cov=backend --cov=tools.sync_delivery --cov=tools.package_delivery
           --cov-report=term-missing --cov-report=xml:coverage.xml --cov-report=html
           --cov-fail-under=80
       - name: Bandit (medium and high findings block)
         if: ${{ !cancelled() }}
         run: >-
-          python -m bandit -r app.py store.py externals.py flood_core.py flood_render.py
-          pipeline_config.py unet_model.py unet_apply.py sar_change.py sat_data.py
+          python -m bandit -r
+          app.py backend/
           tools/sync_delivery.py tools/package_delivery.py
           --severity-level medium -f json -o bandit-report.json
       - name: Audit installed project environment

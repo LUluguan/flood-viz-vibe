@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>真实洪涝事件 · UNet 反演水深 · 多事件</title>
-  <link rel="stylesheet" href="/web/cesium/Widgets/widgets.css" />
+  <link rel="stylesheet" href="/frontend/assets/cesium/Widgets/widgets.css" />
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body, #cesiumContainer { width: 100%; height: 100%; overflow: hidden; font-family: 'Microsoft YaHei', sans-serif; }
@@ -74,14 +74,14 @@
     <div class="note" id="note"></div>
   </div>
 
-  <script src="web/common.js"></script>
-  <script src="/web/cesium/Cesium.js"></script>
-<script src="/web/config.local.js"></script>
+  <script src="frontend/assets/common.js"></script>
+  <script src="/frontend/assets/cesium/Cesium.js"></script>
+<script src="/frontend/assets/config.local.js"></script>
   <script>
     if (window.FLOOD_KEYS && window.FLOOD_KEYS.ion) {
-  Cesium.Ion.defaultAccessToken = window.FLOOD_KEYS.ion;   // Ion token 在 web/config.local.js(gitignore)
+  Cesium.Ion.defaultAccessToken = window.FLOOD_KEYS.ion;   // Ion token 在 frontend/assets/config.local.js(gitignore)
 }
-    var TDT_KEY = (window.FLOOD_KEYS && window.FLOOD_KEYS.tdt) || '';   // key 在 web/config.local.js(已 gitignore)
+    var TDT_KEY = (window.FLOOD_KEYS && window.FLOOD_KEYS.tdt) || '';   // key 在 frontend/assets/config.local.js(已 gitignore)
 
     var viewer = new Cesium.Viewer('cesiumContainer', {
       baseLayerPicker: false, animation: false, timeline: false, geocoder: false,

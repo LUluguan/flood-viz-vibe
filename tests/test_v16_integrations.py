@@ -11,9 +11,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
 from fastapi.testclient import TestClient
-import app
-import externals
-import flood_core
+from backend.floodviz import app as app
+from backend.floodviz.core import externals as externals
+from backend.floodviz.domain import kernel as flood_core
 import numpy as np
 
 

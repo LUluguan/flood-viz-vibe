@@ -18,7 +18,7 @@ bathtub_flood.py — 浴缸法 + 水位反演 (P0b, Route A 的重现期情景)
 import os, json
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # pipeline/ 子目录: 仓库根入 path(共享模块 pipeline_config/proj_fix/...)
-import proj_fix  # noqa: F401  PROJ 冲突修复(须在 import rasterio 之前)
+from backend.floodviz.core import proj_fix as proj_fix  # noqa: F401  PROJ 冲突修复(须在 import rasterio 之前)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # pipeline/ 子目录 -> 仓库根
 import numpy as np
@@ -27,8 +27,8 @@ from rasterio.features import rasterize, shapes
 from numpy.lib.stride_tricks import sliding_window_view
 
 # 研究区与算法常量: 全仓唯一权威定义(原 7 处重复常量已收拢)
-from pipeline_config import RUNOFF_COEF, DEPTH_THRESH, cell_area_m2  # 唯一权威定义
-from flood_core import DepressionModel   # 多洼地独立水面浴缸法(唯一实现, 对标§四1)
+from backend.floodviz.core.config import RUNOFF_COEF, DEPTH_THRESH, cell_area_m2  # 唯一权威定义
+from backend.floodviz.domain.kernel import DepressionModel   # 多洼地独立水面浴缸法(唯一实现, 对标§四1)
 
 DEM_PATH = os.path.join(ROOT, "dem", "study_dem.tif")
 BLD_PATH = os.path.join(ROOT, "gz_tower_buildings.geojson")

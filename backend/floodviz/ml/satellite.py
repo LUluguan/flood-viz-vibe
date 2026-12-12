@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """sat_data.py — 卫星数据获取: Planetary Computer STAC 检索 + 匿名签名 + 窗口读取重投影。"""
-import proj_fix  # noqa: F401  PROJ 冲突修复(须在 import rasterio 之前)
+from backend.floodviz.core import proj_fix as proj_fix  # noqa: F401  PROJ 冲突修复(须在 import rasterio 之前)
 import numpy as np
 import rasterio
 from rasterio.warp import transform_bounds, reproject, Resampling
-from rasterio.windows import from_bounds
+from rasterio.windows import from_bounds, Window, WindowError
 from rasterio.transform import from_bounds as tf_from_bounds
 from rasterio.transform import Affine
 
@@ -67,6 +67,12 @@ def read_window(href, bbox, dst_epsg, out_width, out_height, resampling=None):
     with rasterio.open(href) as src:
         sb = transform_bounds(dst_crs, src.crs, *db)
         win = from_bounds(*sb, src.transform).round_offsets().round_lengths()
+        # from_bounds 的宽高只取决于 bbox 自身, 取整后至少为 1, 不能用来判断是否相交:
+        # bbox 完全落在栅格外时旧检查不会触发, 读出全 NaN 却被当作有效数据缓存。
+        try:
+            Window(0, 0, src.width, src.height).intersection(win)
+        except WindowError:
+            raise ValueError("bbox 与栅格无交集: %s" % href) from None
         if win.width < 1 or win.height < 1:
             raise ValueError("bbox 与栅格无交集: %s" % href)
         d = src.read(1, window=win, boundless=True).astype("float32")

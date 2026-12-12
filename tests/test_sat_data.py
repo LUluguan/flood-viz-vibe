@@ -10,10 +10,10 @@ import os, sys, numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(sys.path[0])
-import proj_fix  # noqa: F401  PROJ 冲突修复
+from backend.floodviz.core import proj_fix as proj_fix  # noqa: F401  PROJ 冲突修复
 import pytest
 
-import sat_data
+from backend.floodviz.ml import satellite as sat_data
 
 BBOX = [113.357, 24.127, 113.483, 24.253]
 

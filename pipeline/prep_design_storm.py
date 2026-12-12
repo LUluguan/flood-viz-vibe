@@ -19,7 +19,7 @@ import json
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # pipeline/ 子目录: 仓库根入 path(共享模块 pipeline_config/proj_fix/...)
-from pipeline_config import RETURNS   # 全仓唯一权威重现期档位(2026-10 审计 BUG-01)
+from backend.floodviz.core.config import RETURNS   # 全仓唯一权威重现期档位(2026-10 审计 BUG-01)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # pipeline/ 子目录 -> 仓库根
 
 # 广州 24h 暴雨参数(权威来源)

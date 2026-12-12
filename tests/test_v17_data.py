@@ -10,8 +10,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
 from fastapi.testclient import TestClient
-import app
-from pipeline_config import gz_rainfall_intensity
+import pytest
+
+from backend.floodviz import app as app
+from backend.floodviz.core import config as pipeline_config
+from backend.floodviz.core.config import gz_rainfall_intensity
 
 
 # ---------- §四4: 广州官方暴雨强度公式 + 交替块设计雨型 ----------
@@ -22,6 +25,28 @@ def test_gz_idf_values():
     i60_2 = gz_rainfall_intensity(60, 2)          # 2年 60min ≈ 1.0mm/min(≈60mm/h)
     assert 0.7 < i60_2 < 1.4, i60_2
     assert gz_rainfall_intensity(120, 50) < gz_rainfall_intensity(60, 50)  # 历时越长平均强度越低
+
+
+# 官方《广州市暴雨强度公式编制与设计暴雨雨型研究技术报告简本》(2022-12) 表4-1:
+# 近40年资料推算的广州市中心城区单一重现期公式 q = <分子> / (t + b)^n, 单位 L/(s·ha)。
+# 区间公式(表4-6, 参数随 Ln P 变化)必须能复现这些独立给出的数值 —— 锁定对数底与参数转录。
+_GZ_TABLE_4_1 = {2: (10848.487, 25.581), 5: (14788.685, 31.311), 10: (16971.542, 34.941),
+                 20: (20694.473, 41.519), 50: (24556.014, 46.250), 100: (27212.984, 49.226)}
+# 衰减指数 n(表4-1 同行)。P=2 一行的上标在扫描件上无法辨认, 不断言。
+_GZ_TABLE_4_1_N = {5: 0.928, 10: 0.916, 20: 0.915, 50: 0.913, 100: 0.912}
+
+
+@pytest.mark.parametrize("period", sorted(_GZ_TABLE_4_1))
+def test_gz_idf_matches_official_single_period_formulas(period):
+    numerator, b = _GZ_TABLE_4_1[period]
+    region = pipeline_config.GZ_IDF_REGION_II if period < 10 else pipeline_config.GZ_IDF_REGION_III
+    assert abs(167.0 * region["A"](period) - numerator) < 0.002 * numerator   # 实测偏差 ≤0.001%
+    assert abs(region["b"](period) - b) < 0.002
+    if period in _GZ_TABLE_4_1_N:                     # 区间公式反推的 q 与表列公式一致(锁定 n 的转录)
+        for minutes in (5, 60, 120, 180):
+            table_q = numerator / (minutes + b) ** _GZ_TABLE_4_1_N[period]
+            ours_q = 167.0 * gz_rainfall_intensity(minutes, period)
+            assert abs(ours_q - table_q) < 0.01 * table_q, (period, minutes, ours_q, table_q)
 
 
 def test_design_storm_idf_consistency():

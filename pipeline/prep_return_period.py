@@ -31,7 +31,7 @@ RES = 1.0 / 120.0
 # 注意本文件的 LON_MIN/LAT_MIN(109°/20°, 全省格网)与研究区无关, 勿混淆
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # pipeline/ 子目录: 仓库根入 path(共享模块 pipeline_config/proj_fix/...)
-from pipeline_config import STUDY_LL as STUDY
+from backend.floodviz.core.config import STUDY_LL as STUDY
 
 GAMMA = 0.5772156649015329  # Euler-Mascheroni
 

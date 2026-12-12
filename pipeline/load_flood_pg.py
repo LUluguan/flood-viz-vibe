@@ -12,7 +12,7 @@ OUT = os.path.join(ROOT, "flood_out", "load_flood.sql")
 SCEN = os.path.join(ROOT, "flood_out", "scenarios.json")
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # pipeline/ 子目录: 仓库根入 path(共享模块 pipeline_config/proj_fix/...)
-from pipeline_config import RETURNS   # 重现期档位唯一权威定义
+from backend.floodviz.core.config import RETURNS   # 重现期档位唯一权威定义
 
 DDL_SCEN = """
 DROP TABLE IF EXISTS flood_scenarios;

@@ -27,8 +27,12 @@ FILES = frozenset({
     ".github/workflows/ci.yml",
 })
 TREE_SUFFIXES = {
+    "backend": {".py"},          # 2026-12: 服务层迁入 backend/floodviz/
     "pipeline": {".py"}, "deploy": {".bat", ".sql"}, "tools": {".py"},
     "tests": {".py"}, "docs": {".md"},
+    # 2026-12: 页面与前端资源迁入 frontend/(pages/ + assets/); "web" 保留为历史兼容作用域
+    "frontend": {".py", ".js", ".css", ".html", ".json", ".geojson", ".png", ".jpg", ".jpeg",
+                 ".svg", ".webp", ".woff", ".woff2", ".ttf", ".ico"},
     "web": {".js", ".css", ".html", ".json", ".geojson", ".png", ".jpg", ".jpeg",
             ".svg", ".webp", ".woff", ".woff2", ".ttf", ".ico"},
     "dem": {".tif"},
@@ -227,7 +231,9 @@ def sync_delivery(root, destination, manifest=None):
         raise ValueError("Destination must not be the source or its parent")
     # Nested output must be outside enumerated runtime/source scopes.
     if destination.is_relative_to(root):
-        top = destination.relative_to(root).parts[0]
+        # 按小写比较: Windows 文件系统不区分大小写, <root>\Web\output 就是 web/ 作用域内的目录,
+        # 区分大小写的比较会放行它, 交付目录随即逐次嵌套自复制
+        top = destination.relative_to(root).parts[0].lower()
         if top in TREE_SUFFIXES or top == ".git":
             raise ValueError("Destination overlaps an included source scope")
     manifest = build_manifest(root) if manifest is None else manifest

@@ -135,7 +135,7 @@
       <div class="note">登记不代表立即通知；请按邮件链接确认订阅。仅在邮件服务可用且管理员发布匹配分区的预警时发送通知，可通过邮件中的退订链接取消。</div>
     </div>
   </div>
-  <script src="web/common.js"></script>
+  <script src="frontend/assets/common.js"></script>
   <script>
     var B = FLOOD.CFG.bounds;
     var curLon = null, curLat = null, imgData = null;
@@ -191,13 +191,25 @@
     };
 
     // ---- 照片预览(压缩到最长边 1000px) ----
+    var photoSeq = 0;   // 连续选两张照片时, 只认最后一张的读取结果
     el('photo').onchange = function() {
       var f = this.files && this.files[0];
       if (!f) return;
+      var seq = ++photoSeq;
+      // 选了新照片就先清掉上一张: 新照片读不出来时不带着旧照片提交, 预览也不残留
+      imgData = null; el('imgPrev').style.display = 'none';
+      var fail = function() {
+        if (seq !== photoSeq) return;
+        el('msg').className = 'bad'; el('msg').textContent = '照片无法读取(格式不支持或文件损坏), 本次提交不带照片';
+      };
       var rd = new FileReader();
+      rd.onerror = fail;
       rd.onload = function() {
+        if (seq !== photoSeq) return;
         var im = new Image();
+        im.onerror = fail;
         im.onload = function() {
+          if (seq !== photoSeq) return;
           var k = Math.min(1, 1000 / Math.max(im.width, im.height));
           var cv = document.createElement('canvas');
           cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
@@ -231,11 +243,30 @@
 
     // ---- 报汛列表 ----
     var STAT_CLS = { '待核实': 'b0', '已核实': 'b1', '已处理': 'b2', '误报': 'b3' };
-    function isAdmin() {
-      try { var u = JSON.parse(localStorage.getItem('flood_user') || 'null');
-        return !!(u && u.role === 'admin' && localStorage.getItem('flood_token')); } catch (e) { return false; }
-    }
     var reportVersion = 0;
+    // 管理员身份以服务端为准: 本地 token 过期后 /api/report 只回公开摘要(仍是 200),
+    // 若还按 localStorage 认定"管理员", 就会把公开摘要误显示成管理员视图。返回 Promise<boolean>, 不会 reject。
+    function resolveAdmin(token, version) {
+      function say(text) { if (version === reportVersion) el('whoAmI').textContent = text; }
+      if (!token) { say('仅公开审核摘要'); return Promise.resolve(false); }
+      return fetch('/api/auth/me', { headers: { 'x-auth-token': token }, cache: 'no-store' }).then(function(r) {
+        if (r.status === 401) {                        // token 已失效: 清掉本地残留, 回到公众视图(登录页会重新写入)
+          localStorage.removeItem('flood_token'); localStorage.removeItem('flood_user');
+          say('登录已过期，请重新登录；当前仅显示公开审核摘要');
+          return null;
+        }
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(function(u) {
+        if (!u || typeof u !== 'object') return false;
+        var adm = u.role === 'admin';
+        say(adm ? '管理员模式（权限以服务端为准）' : '仅公开审核摘要');
+        return adm;
+      }).catch(function() {                            // 网络/服务异常: 不动本地登录态, 退到公众视图
+        say('权限暂时无法确认，当前仅显示公开审核摘要');
+        return false;
+      });
+    }
     var reportObjectURLs = new Set();
     function revokeReportURL(url) {
       if (reportObjectURLs.delete(url)) URL.revokeObjectURL(url);
@@ -273,55 +304,59 @@
     function loadReports() {
       var version = ++reportVersion;
       var token = localStorage.getItem('flood_token') || '';
-      var adm = isAdmin();
       clearReportImages();
       el('rpList').textContent = '加载中...';
-      el('whoAmI').textContent = adm ? '管理员模式（权限以服务端为准）' : '仅公开审核摘要';
-      // common.js 的第二参数仅支持超时毫秒，鉴权请求使用 fetch 并检查 HTTP 状态。
-      fetch('/api/report', { headers: { 'x-auth-token': token }, cache: 'no-store' })
-        .then(readJSONResponse).then(function(d) {
+      resolveAdmin(token, version).then(function(adm) {
         if (version !== reportVersion) return;
-        if (!Array.isArray(d.reports)) throw new Error('报汛响应格式错误');
-        var reports = adm ? d.reports : d.reports.filter(function(x) { return x.status === '已核实' || x.status === '已处理'; });
-        if (!reports.length) { el('rpList').textContent = '暂无可查看的报汛记录'; return; }
-        el('rpList').textContent = '';
-        reports.forEach(function(x) {
-          var div = document.createElement('div');
-          div.className = 'rp';
-          var coords = Number.isFinite(x.lon) && Number.isFinite(x.lat) ?
-            x.lon.toFixed(adm ? 5 : 3) + ', ' + x.lat.toFixed(adm ? 5 : 3) : '未标注位置';
-          var loc = FLOOD.esc((adm && x.location_text) || coords);
-          div.innerHTML = '<div class="t"><span>' + loc + '</span>' +
-            '<span class="badge ' + (STAT_CLS[x.status] || 'b3') + '">' + FLOOD.esc(x.status) + '</span></div>' +
-            '<div class="d">[' + FLOOD.esc(x.category || '积水') + '] ' + FLOOD.esc(x.depth_est || '') + (adm && x.desc ? ' · ' + FLOOD.esc(x.desc) : '') + '<br/><span style="font-size:10px">' + FLOOD.esc(x.created_at) + '</span></div>';
-          if (adm) {
-            var bar = document.createElement('div');
-            bar.className = 'adm'; bar.style.display = 'flex';
-            ['已核实', '已处理', '误报'].forEach(function(st) {
-              var b = document.createElement('button');
-              b.textContent = st;
-              b.onclick = function() {
-                if (b.disabled) return;
-                b.disabled = true;
-                fetch('/api/report/' + encodeURIComponent(x.id) + '/status',
-                  { method: 'POST',
-                    headers: { 'Content-Type': 'application/json',
-                               'x-auth-token': localStorage.getItem('flood_token') || '' },
-                    body: JSON.stringify({ status: st }) }).then(readJSONResponse)
-                  .then(function(d) {
-                    if (d.ok !== true) throw new Error('未能确认更新结果');
-                    loadReports();
-                  }).catch(function(e) { b.disabled = false; alert('更新失败: ' + e.message); });
-              };
-              bar.appendChild(b);
-            });
-            div.appendChild(bar);
-          }
-          el('rpList').appendChild(div);
-          if (adm && x.image_url) loadReportImage(div, x.image_url, token, version);
+        // common.js 的第二参数仅支持超时毫秒，鉴权请求使用 fetch 并检查 HTTP 状态。
+        fetch('/api/report', { headers: { 'x-auth-token': token }, cache: 'no-store' })
+          .then(readJSONResponse).then(function(d) {
+          if (version !== reportVersion) return;
+          if (!Array.isArray(d.reports)) throw new Error('报汛响应格式错误');
+          var reports = adm ? d.reports : d.reports.filter(function(x) { return x.status === '已核实' || x.status === '已处理'; });
+          if (!reports.length) { el('rpList').textContent = '暂无可查看的报汛记录'; return; }
+          el('rpList').textContent = '';
+          reports.forEach(function(x) {
+            var div = document.createElement('div');
+            div.className = 'rp';
+            var coords = Number.isFinite(x.lon) && Number.isFinite(x.lat) ?
+              x.lon.toFixed(adm ? 5 : 3) + ', ' + x.lat.toFixed(adm ? 5 : 3) : '未标注位置';
+            var loc = FLOOD.esc((adm && x.location_text) || coords);
+            div.innerHTML = '<div class="t"><span>' + loc + '</span>' +
+              '<span class="badge ' + (STAT_CLS[x.status] || 'b3') + '">' + FLOOD.esc(x.status) + '</span></div>' +
+              '<div class="d">[' + FLOOD.esc(x.category || '积水') + '] ' + FLOOD.esc(x.depth_est || '') + (adm && x.desc ? ' · ' + FLOOD.esc(x.desc) : '') + '<br/><span style="font-size:10px">' + FLOOD.esc(x.created_at) + '</span></div>';
+            if (adm) {
+              var bar = document.createElement('div');
+              bar.className = 'adm'; bar.style.display = 'flex';
+              ['已核实', '已处理', '误报'].forEach(function(st) {
+                var b = document.createElement('button');
+                b.textContent = st;
+                b.onclick = function() {
+                  if (b.disabled) return;
+                  b.disabled = true;
+                  fetch('/api/report/' + encodeURIComponent(x.id) + '/status',
+                    { method: 'POST',
+                      headers: { 'Content-Type': 'application/json',
+                                 'x-auth-token': localStorage.getItem('flood_token') || '' },
+                      body: JSON.stringify({ status: st }) }).then(readJSONResponse)
+                    .then(function(d) {
+                      if (d.ok !== true) throw new Error('未能确认更新结果');
+                      loadReports();
+                    }).catch(function(e) {
+                      b.disabled = false; alert('更新失败: ' + e.message);
+                      loadReports();   // 多半是登录态变了: 重新确认权限并刷新列表
+                    });
+                };
+                bar.appendChild(b);
+              });
+              div.appendChild(bar);
+            }
+            el('rpList').appendChild(div);
+            if (adm && x.image_url) loadReportImage(div, x.image_url, token, version);
+          });
+        }).catch(function() {
+          if (version === reportVersion) el('rpList').textContent = '报汛服务不可用';
         });
-      }).catch(function() {
-        if (version === reportVersion) el('rpList').textContent = '报汛服务不可用';
       });
     }
     window.addEventListener('pagehide', function() { reportVersion++; clearReportImages(); });

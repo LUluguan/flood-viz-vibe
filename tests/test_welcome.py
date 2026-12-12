@@ -4,7 +4,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
 from fastapi.testclient import TestClient
-import app
+from backend.floodviz import app as app
 
 def test_welcome_redirect_and_page():
     c = TestClient(app.app, follow_redirects=False)

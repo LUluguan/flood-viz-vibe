@@ -5,8 +5,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
 from fastapi.testclient import TestClient
-import app
-import store
+from backend.floodviz import app as app
+from backend.floodviz.storage import store as store
 
 
 def _client():

@@ -9,7 +9,7 @@ import threading
 
 import pytest
 
-import store
+from backend.floodviz.storage import store as store
 
 
 @pytest.fixture(autouse=True)
@@ -113,7 +113,7 @@ def test_data_dir_controls_all_paths_without_initializing_files(tmp_path, monkey
         monkeypatch.setenv("FLOOD_DATA_DIR", str(root))
     else:
         monkeypatch.delenv("FLOOD_DATA_DIR")
-        root = Path(store.__file__).parent
+        root = Path(store.__file__).parents[3]   # backend/floodviz/storage/store.py -> 仓库根
     spec = importlib.util.spec_from_file_location("isolated_store", store.__file__)
     isolated = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(isolated)

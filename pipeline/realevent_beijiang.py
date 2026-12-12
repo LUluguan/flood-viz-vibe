@@ -14,7 +14,7 @@ realevent_out/<event_id>/ 并注册到 realevent_out/events.json(供 /api/realev
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # pipeline/ 子目录: 仓库根入 path(共享模块 pipeline_config/proj_fix/...)
-import proj_fix  # noqa: F401  PROJ 冲突修复(须在 import rasterio 之前)
+from backend.floodviz.core import proj_fix as proj_fix  # noqa: F401  PROJ 冲突修复(须在 import rasterio 之前)
 import json
 import argparse
 import numpy as np
@@ -23,10 +23,10 @@ from rasterio.enums import Resampling
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # pipeline/ 子目录 -> 仓库根
-import sat_data
-import unet_apply
-import sar_change
-from flood_render import colorize_depth
+from backend.floodviz.ml import satellite as sat_data
+from backend.floodviz.ml import apply as unet_apply
+from backend.floodviz.ml import change as sar_change
+from backend.floodviz.core.render import colorize_depth
 
 OUTBASE = os.path.join(ROOT, "realevent_out")
 EVENTS_JSON = os.path.join(ROOT, "realevent_events.json")
@@ -99,19 +99,23 @@ def truecolor_rgb(b04, b03, b02, pct=98):
 def register_event(ev_id, name, outdir):
     """把事件注册到 realevent_out/events.json(供 /api/realevent 多事件接口)。"""
     reg_p = os.path.join(OUTBASE, "events.json")
-    reg = {"default": ev_id, "events": []}
+    # 只有"尚无注册表"才按新建处理; 已有文件读不出/解析失败必须报错停下 ——
+    # 吞掉异常会把它重写成只剩当前事件, 其余已注册事件全部丢失。
     if os.path.exists(reg_p):
-        try:
-            with open(reg_p, encoding="utf-8") as f:
-                reg = json.load(f)
-        except Exception:
-            pass
+        with open(reg_p, encoding="utf-8") as f:
+            reg = json.load(f)
+    else:
+        reg = {"default": ev_id, "events": []}
+    if not isinstance(reg, dict) or not isinstance(reg.get("events"), list):
+        raise ValueError("事件注册表结构非法(须为含 events 数组的对象): %s" % reg_p)
     entry = {"id": ev_id, "name": name, "dir": os.path.basename(os.path.normpath(outdir))}
     reg["events"] = [e for e in reg["events"] if e["id"] != ev_id] + [entry]
     if not reg.get("default"):
         reg["default"] = ev_id
-    with open(reg_p, "w", encoding="utf-8") as f:
+    tmp = reg_p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(reg, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, reg_p)
 
 
 def main():
@@ -140,11 +144,11 @@ def main():
     cache = os.path.join(outdir, "_cache.npz")
     if args.skip_download and os.path.exists(cache):
         print("载入缓存 _cache.npz ...")
-        z = np.load(cache)
-        vv_flood, vv_base, dem = z["vv_flood"], z["vv_base"], z["dem"]
-        s2 = {"B02": z["s2_B02"], "B03": z["s2_B03"], "B04": z["s2_B04"],
-              "B08": z["s2_B08"], "SCL": z["s2_SCL"]}
-        opt_date = str(z["opt_date"][0]) if "opt_date" in z else ev_cfg["s2_dt"][:10]
+        with np.load(cache) as z:
+            vv_flood, vv_base, dem = z["vv_flood"], z["vv_base"], z["dem"]
+            s2 = {"B02": z["s2_B02"], "B03": z["s2_B03"], "B04": z["s2_B04"],
+                  "B08": z["s2_B08"], "SCL": z["s2_SCL"]}
+            opt_date = str(z["opt_date"][0]) if "opt_date" in z else ev_cfg["s2_dt"][:10]
         cf = cloud_frac(s2["SCL"])
         print("窗口云量 %.1f%%" % (100 * cf))
     else:

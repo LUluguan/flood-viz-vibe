@@ -7,8 +7,8 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _isolate_stores(tmp_path, monkeypatch):
-    import app
-    import store
+    from backend.floodviz import app as app
+    from backend.floodviz.storage import store as store
     d = tmp_path / "stores"
     d.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(store, "_REPORT_DIR", str(d))

@@ -13,7 +13,7 @@ train_unet.py — 在 GF-FloodNet 上训练 UNet 水体提取模型(CPU 版, 子
 用法:
   python train_unet.py --subset 2000 --epochs 4 --batch 12 --size 128 --split region
 """
-import os, glob, json, random, argparse, time, collections
+import os, glob, json, math, random, argparse, time, collections
 import numpy as np
 import tifffile
 from PIL import Image
@@ -21,10 +21,29 @@ import torch
 import torch.nn as nn
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # pipeline/ 子目录: 仓库根入 path(共享模块 pipeline_config/proj_fix/...)
-from unet_model import UNet
+from backend.floodviz.ml.model import UNet
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # pipeline/ 子目录 -> 仓库根
 DATA = os.path.join(ROOT, "GF-FloodNet", "GF-FloodNet-v1")
+
+
+def validate_args(args):
+    """开训前拦下会产出无效结果的参数。
+    --epochs 0: 训练循环不执行, best_state 仍是 None, 却照样覆盖权重文件;
+    批大小/样本数非正会让每轮 0 批(旧日志除数还会除零)。"""
+    for name in ("epochs", "batch", "subset"):
+        if getattr(args, name) < 1:
+            raise SystemExit("--%s 须为正整数(当前 %s)" % (name, getattr(args, name)))
+
+
+def steps_per_epoch(n, batch):
+    """每轮实际批数 = ceil(n / batch)。旧日志用 n // batch 作除数: 常态少算一批, 样本少于批大小时除零。"""
+    return math.ceil(n / batch)
+
+
+def epoch_summary(epoch, epochs, train_loss_total, n, batch, val_loss, val_iou, seconds):
+    return "epoch %d/%d  train_loss=%.4f  val_loss=%.4f  val_IoU=%.4f  (%.0fs)" % (
+        epoch, epochs, train_loss_total / steps_per_epoch(n, batch), val_loss, val_iou, seconds)
 
 
 def load_pairs():
@@ -125,6 +144,7 @@ def main():
     ap.add_argument("--outdir", default=os.path.join(ROOT, "unet_out"))
     ap.add_argument("--ckpt-name", default="unet_water.pt")
     args = ap.parse_args()
+    validate_args(args)
 
     os.makedirs(args.outdir, exist_ok=True)
     threads = min(18, os.cpu_count() or 8)
@@ -214,8 +234,7 @@ def main():
         vloss /= Xv.shape[0]
         reg_iou = {r: round(v[0] / max(v[1], 1e-6), 3) for r, v in sorted(reg_io.items())}
         history.append({"epoch": ep + 1, "val_iou": round(viou, 4)})
-        print("epoch %d/%d  train_loss=%.4f  val_loss=%.4f  val_IoU=%.4f  (%.0fs)" % (
-            ep + 1, args.epochs, tl / (n // args.batch), vloss, viou, time.time() - t0))
+        print(epoch_summary(ep + 1, args.epochs, tl, n, args.batch, vloss, viou, time.time() - t0))
         print("  分区IoU:", reg_iou)
         # 最佳模型选择: val_IoU 回退时不覆盖已保存的最优权重
         # (旧版无条件存最后一个 epoch, history 显示 val_iou 0.66→0.60 退化也照存)

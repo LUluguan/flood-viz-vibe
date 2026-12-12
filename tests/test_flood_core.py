@@ -16,7 +16,7 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from flood_core import DepressionModel
+from backend.floodviz.domain.kernel import DepressionModel
 
 A = 900.0   # 单格面积(m²), 30m×30m
 

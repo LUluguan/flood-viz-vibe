@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 import os, sys, glob, numpy as np
+import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
-import unet_apply
+from backend.floodviz.ml import apply as unet_apply
 
 def test_normalize():
     rng = np.random.default_rng(0)
@@ -26,7 +27,9 @@ def test_resize_square():
 def test_predict_on_flood_sample():
     import tifffile
     files = sorted(glob.glob(os.path.join(ROOT, "GF-FloodNet", "GF-FloodNet-v1", "images", "China_*.tif")))
-    assert files, "无 GF-FloodNet 中国样本"
+    if not files:
+        # 数据集体积大且 .gitignore 明确不入库: 仅在本地存在时执行真实样本推理, 干净检出/CI 上跳过而非失败
+        pytest.skip("GF-FloodNet 数据集未随仓库分发, 跳过真实样本推理")
     # 选第一个"部分含水"瓦片(真值水体 5%~95%)作样本; 排序最前的 China_016_* 是
     # 全水域退化瓦片(标注 100% 为水体), 不能作为"应检出部分水体"的断言对象。
     picked = None

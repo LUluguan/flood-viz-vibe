@@ -17,8 +17,8 @@ import torch
 
 from pipeline import eval_unet, export_unet_demo, infer_unet, load_flood_pg, train_unet
 from tools import tile_flood, unet_metrics
-import unet_apply
-from unet_model import UNet
+from backend.floodviz.ml import apply as unet_apply
+from backend.floodviz.ml.model import UNet
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -198,8 +198,8 @@ def test_precip_missing_dependency_keeps_actionable_hint(monkeypatch):
 
 def test_real_event_shares_colors_but_keeps_finite_alpha(monkeypatch):
     from pipeline import realevent_beijiang as event
-    from flood_render import colorize_depth
-    from pipeline_config import DEPTH_CAP, DEPTH_THRESH
+    from backend.floodviz.core.render import colorize_depth
+    from backend.floodviz.core.config import DEPTH_CAP, DEPTH_THRESH
 
     def changed_palette(depth, land=None):
         rgba = colorize_depth(depth, land)
@@ -363,7 +363,7 @@ def test_invert_depth_does_not_require_pipeline_sys_path(monkeypatch):
 @pytest.mark.parametrize("shape", [(32, 32), (32, 64)])
 def test_export_demo_saves_raw_masks(tmp_path, monkeypatch, checkpoint, shape):
     data, _, _ = write_pair(tmp_path, shape)
-    (tmp_path / "web/data").mkdir(parents=True)
+    (tmp_path / "frontend/assets/data").mkdir(parents=True)
     out = tmp_path / "samples"
     monkeypatch.setattr(export_unet_demo, "ROOT", str(tmp_path))
     monkeypatch.setattr(export_unet_demo, "DATA", str(data))

@@ -6,7 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
 from fastapi.testclient import TestClient
-import app
+from backend.floodviz import app as app
 
 def test_health():
     c = TestClient(app.app)
@@ -73,7 +73,7 @@ def test_subscribe_get_and_post():
     assert "total" not in r.json(), "登记响应不得用于枚举订阅数"
     r = c.post("/api/subscribe", json={"email": "cov@example.com", "zone": "区2"})
     assert r.json()["ok"] is True
-    import store
+    from backend.floodviz.storage import store as store
     assert not store._load_subscribers()[0]["confirmed"]
     assert c.get("/api/subscribe").status_code == 401
     tok = c.post("/api/auth/login", json={"username": "admin", "password": "admin123"}).json()["token"]

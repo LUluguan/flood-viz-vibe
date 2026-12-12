@@ -4,7 +4,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
 from fastapi.testclient import TestClient
-import app
+from backend.floodviz import app as app
 
 def test_online_sim_consistency_scenarios():
     """在线模拟在 P-III 设计雨量处应与预置重现期场景口径一致(W/面积/分区)。"""
@@ -61,7 +61,7 @@ def test_online_sim_invalid():
     print("online_sim 参数校验(缺/负/超2000) 422 OK")
 
 def test_index_html_online_mode():
-    html = open("index.html", encoding="utf-8").read()
+    html = open("frontend/pages/index.html", encoding="utf-8").read()
     assert 'data-mode="online"' in html, "缺在线模拟模式按钮"
     assert 'onlineSection' in html and 'rainInput' in html and 'onlineRun' in html, "缺在线模拟区块"
     assert '/api/online_sim' in html and 'runOnline' in html and 'isOnline' in html, "缺在线模拟逻辑"

@@ -92,9 +92,9 @@
   <div class="note">说明: 左右屏可任选重现期情景或输入自定义 24h 雨量(浴缸法实时反演, C=0.5 与重现期口径一致)。
   淹没范围图: 蓝色为陆地淹没斑块(已排除珠江河道), 虚线为 3×3 分区。预警等级按城区淹没面积阈值(0.6/1.0/1.3/1.6 km² → 蓝/黄/橙/红)自动分级。
   典型用法: A=100年现状 vs B=海绵城市改造(自定义雨量+C 同值) 或 A=50年 vs B=100年(设防标准提升论证)。</div>
-  <script src="web/common.js"></script>
+  <script src="frontend/assets/common.js"></script>
   <script>
-    var B = FLOOD.CFG.bounds;           // 研究区(公共定义 web/common.js)
+    var B = FLOOD.CFG.bounds;           // 研究区(公共定义 frontend/assets/common.js)
     var TS = [2, 5, 10, 50, 100];
     var state = { A: null, B: null };   // 各侧当前数据(flood_extent + stats)
     var WARN_STYLE = FLOOD.WARN_STYLE;
@@ -169,9 +169,12 @@
       lvEl.style.background = ((WARN_STYLE[lv] && WARN_STYLE[lv].c) || '#78909c') + 'cc';
       lvEl.textContent = '预警: ' + (lv === '无' ? '无预警' : lv + '预警') + ' · 淹没 ' + d.flooded_area_km2 + ' km²';
       renderDiff();
-      // 按钮 active 态
+      // 按钮 active 态: 只标出"当前展示的是哪一档重现期"。dataset.t 是 "100" 这样的数字串,
+      // 而 d.label 是 "100年一遇" / "200mm(C=0.5)" 这样的展示文案 —— 旧代码拿两者相比永远不相等。
       var bx = document.getElementById('btns' + side).children;
-      for (var i = 0; i < bx.length; i++) bx[i].classList.toggle('active', bx[i].dataset.t == d.label);
+      for (var i = 0; i < bx.length; i++) {
+        bx[i].classList.toggle('active', d.T !== undefined && String(bx[i].dataset.t) === String(d.T));
+      }
     }
 
     function renderDiff() {
@@ -194,29 +197,48 @@
       document.getElementById('diffBody').innerHTML = rows.join('');
     }
 
+    // 同一侧连续点击时, 先发后到的旧响应不得覆盖最新选择: 每次请求带序号, 过期响应直接丢弃
+    function beginLoad(side) {
+      state[side + '_seq'] = (state[side + '_seq'] || 0) + 1;
+      return state[side + '_seq'];
+    }
+    function isStale(side, seq) { return seq !== state[side + '_seq']; }
+
     function loadScenario(side, T) {
       // 在设计雨量处用 online_sim 取全量统计(与重现期口径一致), extent 同一响应复用
       var c = defendedC();
+      var seq = beginLoad(side);
       state[side + '_last'] = { type: 'T', T: T };
-      fetch('/api/scenarios').then(function(r) { return r.json(); }).then(function(ss) {
+      FLOOD.getJSON('/api/scenarios').then(function(ss) {        // 非 2xx 直接抛错, 不再把错误体当场景表
+        if (!Array.isArray(ss)) throw new Error('场景表格式错误');
         var s = ss.find(function(x) { return x.return_period_y === T; }) || ss[ss.length - 1];
         return FLOOD.getJSON('/api/online_sim?rain_mm=' + s.rain_mm + '&c=' + c);
       }).then(function(d) {
+        if (isStale(side, seq)) return;
         if (d.error) throw new Error(d.error);
+        d.T = T;
         d.label = T + '年一遇' + (c !== 0.5 ? '(工程C=' + c + ')' : '');
         render(side, d);
-      }).catch(function(e) { alert('加载失败: ' + ((e && e.message) || e)); });
+      }).catch(function(e) {
+        if (isStale(side, seq)) return;
+        alert('加载失败: ' + ((e && e.message) || e));
+      });
     }
 
     function loadCustom(side, rain) {
       if (!(rain >= 10 && rain <= 2000)) { alert('请输入 10–2000mm'); return; }
       var c = defendedC();
+      var seq = beginLoad(side);
       state[side + '_last'] = { type: 'rain', rain: rain };
       FLOOD.getJSON('/api/online_sim?rain_mm=' + rain + '&c=' + c).then(function(d) {
+        if (isStale(side, seq)) return;
         if (d.error) throw new Error(d.error);
         d.label = rain + 'mm(C=' + c + ')';
         render(side, d);
-      }).catch(function(e) { alert('模拟失败: ' + ((e && e.message) || e)); });
+      }).catch(function(e) {
+        if (isStale(side, seq)) return;
+        alert('模拟失败: ' + ((e && e.message) || e));
+      });
     }
 
     // 排涝/海绵化工程开关(defended): 以径流系数折减模拟工程调蓄, 0.50 → 0.42

@@ -17,15 +17,15 @@ tile_flood.py — 淹没水深栅格 → XYZ 瓦片(预渲染切片服务)
 import json, math, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import proj_fix  # noqa: F401  PROJ 冲突修复(须在 import rasterio 之前, 同其他栅格脚本)
+from backend.floodviz.core import proj_fix as proj_fix  # noqa: F401  PROJ 冲突修复(须在 import rasterio 之前, 同其他栅格脚本)
 import numpy as np
 import rasterio
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-from pipeline_config import STUDY_WS as BOUNDS     # 研究区唯一权威定义
-from pipeline_config import DEPTH_CAP, DEPTH_THRESH, RETURNS  # 权威阈值与重现期
-from flood_render import colorize_depth             # 色带唯一实现(ARC-01d: 本文件曾自持 12 行渐变)
+from backend.floodviz.core.config import STUDY_WS as BOUNDS     # 研究区唯一权威定义
+from backend.floodviz.core.config import DEPTH_CAP, DEPTH_THRESH, RETURNS  # 权威阈值与重现期
+from backend.floodviz.core.render import colorize_depth             # 色带唯一实现(ARC-01d: 本文件曾自持 12 行渐变)
 OUTBASE = os.path.join(ROOT, "flood_out", "flood_tiles")
 ZOOMS = range(9, 15)
 TILE = 256
@@ -47,6 +47,21 @@ def tile_bounds(x, y, z):
     return lon_w, lat_s, lon_e, lat_n
 
 
+def bilinear_sample(src, row, col):
+    """连续行列号(row/col, 像元中心为整数)处的双线性采样。栅格外缘半像元带内按边缘钳位
+    (与 GDAL 的处理一致), 再往外返回 0。"""
+    r0 = np.floor(row).astype("int32"); c0 = np.floor(col).astype("int32")
+    r0c = np.clip(r0, 0, src.shape[0] - 2); c0c = np.clip(c0, 0, src.shape[1] - 2)
+    # 权重必须按钳位后的基点重算: 否则外缘半像元带会取到相邻一行(边缘处跳变, 出现一条假的深/浅水带)
+    fr = np.clip(row - r0c, 0.0, 1.0); fc = np.clip(col - c0c, 0.0, 1.0)
+    r1c = r0c + 1; c1c = c0c + 1
+    inside = ((row >= -0.5) & (row < src.shape[0] - 0.5) &
+              (col >= -0.5) & (col < src.shape[1] - 0.5))
+    v = (src[r0c, c0c] * (1 - fr) * (1 - fc) + src[r1c, c0c] * fr * (1 - fc) +
+         src[r0c, c1c] * (1 - fr) * fc + src[r1c, c1c] * fr * fc)
+    return np.where(inside, v, 0.0).astype("float32")
+
+
 def sample_tile(src, src_transform, x, y, z):
     """墨卡托瓦片 256×256 双线性采样自 4326 源栅格。纯解析公式, 无 GDAL。"""
     lon_w, lat_s, lon_e, lat_n = tile_bounds(x, y, z)
@@ -63,15 +78,7 @@ def sample_tile(src, src_transform, x, y, z):
     # 源栅格连续行列号(Affine 无旋转: col=(lon-c)/a, row=(lat-f)/e)
     col = (lon_g - src_transform.c) / src_transform.a - 0.5
     row = (lat_g - src_transform.f) / src_transform.e - 0.5
-    r0 = np.floor(row).astype("int32"); c0 = np.floor(col).astype("int32")
-    fr = row - r0; fc = col - c0
-    r0c = np.clip(r0, 0, src.shape[0] - 2); c0c = np.clip(c0, 0, src.shape[1] - 2)
-    r1c = r0c + 1; c1c = c0c + 1
-    inside = ((row >= -0.5) & (row < src.shape[0] - 0.5) &
-              (col >= -0.5) & (col < src.shape[1] - 0.5))
-    v = (src[r0c, c0c] * (1 - fr) * (1 - fc) + src[r1c, c0c] * fr * (1 - fc) +
-         src[r0c, c1c] * (1 - fr) * fc + src[r1c, c1c] * fr * fc)
-    return np.where(inside, v, 0.0).astype("float32")
+    return bilinear_sample(src, row, col)
 
 
 def colorize(depth, land=None):

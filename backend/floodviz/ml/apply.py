@@ -17,9 +17,9 @@ import threading
 import numpy as np
 from PIL import Image
 import torch
-from unet_model import UNet
+from backend.floodviz.ml.model import UNet
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+from backend.floodviz.paths import ROOT
 CKPT = os.path.join(ROOT, "unet_out", "unet_water.pt")
 
 _model_cache = None      # (ckpt_dict, model)
@@ -52,11 +52,14 @@ def normalize(stack):
 
 
 def resize_square(stack, size=128):
-    """stack (H,W,5) -> 各波段最近邻缩放到 size×size。"""
+    """stack (H,W,5) -> 各波段双三次(bicubic)缩放到 size×size(非正方形输入会被不等比拉伸)。
+    显式指定重采样方式: PIL 的默认值随版本可能变化, 训练/推理/评估必须始终用同一种。
+    (旧注释写"最近邻", 与实际使用的 PIL 默认值 bicubic 不符。)"""
     h, w = stack.shape[:2]
     if h == size and w == size:
         return stack.astype("float32")
-    bands = [np.array(Image.fromarray(stack[..., b].astype("float32")).resize((size, size)))
+    bicubic = getattr(Image, "Resampling", Image).BICUBIC
+    bands = [np.array(Image.fromarray(stack[..., b].astype("float32")).resize((size, size), bicubic))
              for b in range(5)]
     return np.stack(bands, axis=2).astype("float32")
 

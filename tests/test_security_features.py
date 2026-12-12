@@ -5,16 +5,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
 from fastapi.testclient import TestClient
-import app
-import store
+from backend.floodviz import app as app
+from backend.floodviz.storage import store as store
 
 def test_static_whitelist():
     c = TestClient(app.app)
     # 允许: 前端资源
     assert c.get("/index.html").status_code == 200
     assert c.get("/welcome.html").status_code == 200
-    assert c.get("/web/cesium/Cesium.js").status_code == 200
-    assert c.get("/web/data/realevent_data.js").status_code == 200
+    assert c.get("/frontend/assets/cesium/Cesium.js").status_code == 200
+    assert c.get("/frontend/assets/data/realevent_data.js").status_code == 200
     assert c.get("/realevent_out/realevent.json").status_code in (200, 404)  # 单事件布局可有可无
     # 拒绝: 点文件/敏感与大文件
     for p in ["/.env", "/.gitignore", "/app.py", "/requirements.txt", "/run.bat",
@@ -60,7 +60,7 @@ def test_report_xss_and_abuse_hardening():
     自清理: 结束后恢复 reports.json 快照, 不给交付数据留测试残留。"""
     c = TestClient(app.app)
     import json as _json
-    import store
+    from backend.floodviz.storage import store as store
     rp = store._REPORTS_FILE
     snap = _json.load(open(rp, encoding="utf-8")) if os.path.exists(rp) else []
     try:
@@ -168,7 +168,7 @@ def test_online_sim_runoff_coef():
           (d05["flooded_area_km2"], d035["flooded_area_km2"]))
 
 def test_index_html_new_features():
-    html = open("index.html", encoding="utf-8").read()
+    html = open("frontend/pages/index.html", encoding="utf-8").read()
     for kw in ["cSlider", "stormBtn", "hsList", "evBtns", "baseBtn", "playStorm",
                "fetchImpact", "/api/hotspots", "/api/impact", "analysis.html",
                "switchEvent", "/api/realevent", "animateWaterTo"]:
@@ -177,32 +177,33 @@ def test_index_html_new_features():
 
 def test_no_hardcoded_keys():
     """凭据防再犯: 被跟踪页面不得内嵌天地图 key 字面量(32位hex)或 Ion JWT;
-    key 一律放 web/config.local.js(gitignored), 页面只留读取代码。"""
+    key 一律放 frontend/assets/config.local.js(gitignored), 页面只留读取代码。"""
     import re, subprocess
     pat_tdt = re.compile(r"['\"][0-9a-f]{32}['\"]")
     pat_jwt = re.compile(r"eyJ[A-Za-z0-9_-]{20,}")
-    for f in ["index.html", "flood.html", "realevent.html", "analysis.html", "dashboard.html", "unet.html"]:
+    for f in ["frontend/pages/index.html", "frontend/pages/flood.html", "frontend/pages/realevent.html",
+              "frontend/pages/analysis.html", "frontend/pages/dashboard.html", "frontend/pages/unet.html"]:
         html = open(f, encoding="utf-8").read()
         assert not pat_tdt.search(html), "%s 仍内嵌 32 位 key 字面量" % f
         assert not pat_jwt.search(html), "%s 仍内嵌 Ion JWT" % f
-        if f in ("index.html", "flood.html", "realevent.html"):
-            assert "config.local.js" in html, "%s 未引用 web/config.local.js" % f
+        if f.split("/")[-1] in ("index.html", "flood.html", "realevent.html"):
+            assert "config.local.js" in html, "%s 未引用 frontend/assets/config.local.js" % f
     # config.local.js 必须被 gitignore 且未被跟踪
-    r = subprocess.run(["git", "check-ignore", "web/config.local.js"], capture_output=True)
-    assert r.returncode == 0, "web/config.local.js 应被 .gitignore 排除"
-    r = subprocess.run(["git", "ls-files", "web/config.local.js"], capture_output=True)
-    assert not r.stdout.strip(), "web/config.local.js 不得被 git 跟踪"
+    r = subprocess.run(["git", "check-ignore", "frontend/assets/config.local.js"], capture_output=True)
+    assert r.returncode == 0, "frontend/assets/config.local.js 应被 .gitignore 排除"
+    r = subprocess.run(["git", "ls-files", "frontend/assets/config.local.js"], capture_output=True)
+    assert not r.stdout.strip(), "frontend/assets/config.local.js 不得被 git 跟踪"
     print("凭据外置检查 OK(无内嵌 key/JWT, config.local.js 未跟踪)")
 
 def test_analysis_html():
-    html = open("analysis.html", encoding="utf-8").read()
+    html = open("frontend/pages/analysis.html", encoding="utf-8").read()
     assert "js.geoscene.cn" in html, "应引用 GeoScene JS API"
     assert "geoscene/Map" in html and "FeatureLayer" in html, "应使用 GeoScene API 模块"
     assert "return_yr" in html and "definitionExpression" in html, "应按 return_yr 过滤要素服务"
     print("analysis.html GeoScene API 检查 OK")
 
 def test_welcome_links():
-    html = open("welcome.html", encoding="utf-8").read()
+    html = open("frontend/pages/welcome.html", encoding="utf-8").read()
     for href in ["index.html", "dashboard.html", "realevent.html", "analysis.html"]:
         assert href in html, "欢迎页缺入口 %s" % href
     # 2026-09 用户要求移除「建议演示流程」板块, 断言其不再出现

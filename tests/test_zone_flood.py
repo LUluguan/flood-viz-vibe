@@ -4,7 +4,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
 from fastapi.testclient import TestClient
-import app, rasterio, numpy as np
+from backend.floodviz import app as app
+import rasterio, numpy as np
 
 def test_zone_flood_shape_and_range():
     c = TestClient(app.app)
@@ -50,21 +51,21 @@ def test_zone_flood_errors():
     print("zone_flood 参数校验 OK")
 
 def test_index_html_has_zone_flood():
-    html = open("index.html", encoding="utf-8").read()
+    html = open("frontend/pages/index.html", encoding="utf-8").read()
     assert "/api/zone_flood" in html, "index.html 未引用 /api/zone_flood"
     assert "fetchZones" in html and "updateZones" in html and "colorByRatio" in html, "index.html 缺分区函数"
     print("index.html 分区代码存在 OK")
 
 def test_index_html_no_instance_lerp():
     # Cesium.Color 只有静态 lerp(左,右,t), 没有实例 .lerp(); 实例调用会在浏览器抛 TypeError
-    html = open("index.html", encoding="utf-8").read()
+    html = open("frontend/pages/index.html", encoding="utf-8").read()
     assert ".lerp(" not in html, "index.html 仍使用不存在的 Color 实例 .lerp()"
     print("index.html 无实例 .lerp 依赖 OK")
 
 def test_index_html_zone_grid_north_first():
     # 前端 3×3 分区网格须北排在前(i=0 北排, 用 north 锚定), 与后端栅格行序一致;
     # 若用 south 锚定(i=0 南排)会导致南北镜像、标签错位(区7/8 显示水体但占比低)
-    html = open("index.html", encoding="utf-8").read()
+    html = open("frontend/pages/index.html", encoding="utf-8").read()
     assert "north - (i + 1) * dh" in html, "前端分区行序未按北→南(i=0北排), 存在南北镜像"
     print("前端分区网格北排在前 OK")
 

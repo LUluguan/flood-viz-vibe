@@ -161,7 +161,7 @@ def doc1():
     rows = [
         ("app.py", "FastAPI 服务层（场景/淹没/水深/降雨/分区/影响/易涝点/在线模拟/UNet 推理/多事件真实事件/GeoScene 配置）"),
         ("welcome.html / index.html / dashboard.html / realevent.html / analysis.html / unet.html", "欢迎页 / 主场景(三模式) / 数据大屏 / 真实事件页(多事件) / GeoScene 2D 分析页 / UNet 演示页"),
-        ("web/", "本地化前端资源（Cesium 1.95 + ECharts 5.5，不依赖 CDN）"),
+        ("frontend/assets/", "本地化前端资源（Cesium 1.95 + ECharts 5.5，不依赖 CDN）"),
         ("pipeline/realevent_beijiang.py + sat_data.py + unet_apply.py + sar_change.py", "真实事件管线（卫星影像→UNet→水位反演）"),
         ("unet_model.py / pipeline/train_unet.py / pipeline/infer_unet.py / pipeline/eval_unet.py", "UNet 深度学习训练与推理"),
         ("pipeline/prep_precip.py / pipeline/prep_return_period.py / pipeline/fetch_dem.py / pipeline/bathtub_flood.py / pipeline/water_level_inversion.py", "离线数据与算法管线"),
@@ -264,7 +264,7 @@ def doc4():
     ]
     for i, r in enumerate(rows, start=1):
         table_row(doc.tables[-1], i, list(r))
-    para(doc, "前端三维库与图表库（Cesium、ECharts）已本地化部署于 web/ 目录，不依赖外网 CDN，增强演示可靠性。")
+    para(doc, "前端三维库与图表库（Cesium、ECharts）已本地化部署于 frontend/assets/ 目录，不依赖外网 CDN，增强演示可靠性。")
     heading(doc, "三、总体设计")
     heading(doc, "（一）功能设计", 3)
     para(doc, "1. 三维洪涝模拟：珠江新城三维场景，切换 2/5/10/50/100 年重现期，查看浴缸法反演的水位与水深色带，建筑按真实地面高程抬升，广州塔专属建模；分区淹没标签、易涝点 Top8 点击定位、受影响建筑与人口统计、24h 淹没演进动画。2. 在线模拟：自定义 24h 雨量与径流系数 C（海绵城市情景对比），后端浴缸法实时反演并渲染三维水体。3. 真实事件反演：北江英德 2022-06 / 梅州蕉岭 2024-06 多事件切换，真实卫星影像经 UNet 提取淹没范围、边界水位反演得到三维水深，支持灾前/灾中 SAR 对比。4. 数据大屏：KPI、逐月降雨态势、水深分布、预警等级与分区淹没对比，随重现期联动。5. GeoScene 2D 分析：GeoScene API for JavaScript 消费 GeoScene Online 托管要素服务，重现期过滤与专题渲染。")
@@ -340,7 +340,7 @@ def doc5():
     heading(doc, "（三）真实事件页（realevent.html）", 3)
     para(doc, "多事件切换按钮，四步管线图（影像→UNet 掩膜→水位 W→水深），六种图层开关（真彩/掩膜/水深/SAR 水体灾中/灾前/SAR 变化），按 UNet 掩膜矢量化裁剪的三维水位面，方法对比面板，验证指标展示。")
     heading(doc, "八、部署方案")
-    para(doc, "前端资源（Cesium 1.95 + ECharts 5.5）本地化至 web/，无 CDN 依赖。部署三方式：Windows 一键脚本（setup.bat 装依赖 + run.bat 启动并自动开浏览器）、Docker 容器化（docker compose up -d，镜像约 2-3GB）、命令行（uvicorn app:app --port 8001）。测试：12 个自动化测试套件覆盖数据获取、UNet 应用、API 回退、静态资源安全白名单、影响与易涝点接口等（离线环境自动跳过联网用例）。")
+    para(doc, "前端资源（Cesium 1.95 + ECharts 5.5）本地化至 frontend/assets/，无 CDN 依赖。部署三方式：Windows 一键脚本（setup.bat 装依赖 + run.bat 启动并自动开浏览器）、Docker 容器化（docker compose up -d，镜像约 2-3GB）、命令行（uvicorn app:app --port 8001）。测试：12 个自动化测试套件覆盖数据获取、UNet 应用、API 回退、静态资源安全白名单、影响与易涝点接口等（离线环境自动跳过联网用例）。")
     heading(doc, "九、作品亮点与展望")
     para(doc, "亮点：真实卫星数据驱动的水深反演、模拟与真实双模式一体交互、端到端脚本化管线、轻量可部署。展望：接入逐时降雨与水文模型提升模拟精度、扩充更多真实事件样本、部署至云端提供在线服务。")
     save(doc, "05_作品设计文档_全版本.docx")

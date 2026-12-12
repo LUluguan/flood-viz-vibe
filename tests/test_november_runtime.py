@@ -7,8 +7,8 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
-import app
-import store
+from backend.floodviz import app as app
+from backend.floodviz.storage import store as store
 
 
 def test_hourly_index_uses_shanghai_not_server_timezone():

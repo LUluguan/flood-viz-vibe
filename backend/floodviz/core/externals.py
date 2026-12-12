@@ -38,7 +38,8 @@ OM_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 OM_LAT, OM_LON = 23.11, 113.32
 
 _OM_CACHE_MAX = 16
-_om_cache = OrderedDict()  # (past_days, forecast_days) -> monotonic TTL + data
+_OM_FAIL_BACKOFF_S = 30   # 拿不到响应后的退避窗口(s): 窗口内不再出网, 直接回退
+_om_cache = OrderedDict()  # (past_days, forecast_days) -> monotonic TTL + data(失败时为 None)
 _om_lock = threading.Lock()
 
 
@@ -75,7 +76,9 @@ def fetch_openmeteo(past_days=1, forecast_days=3, cache_s=600):
     """取研究区小时降雨。返回 {times: list[str], precip: list[float], fetched_at: epoch}
     或 None(失败/超时/畸形)。时间为 Asia/Shanghai 的本地小时串, 降水单位 mm。
     按整数天数对缓存, monotonic TTL + 16 项 LRU；cache_s=0 强制刷新。
-    持锁覆盖获取与填充以防并发首击；每次 HTTP 请求均设置超时。"""
+    持锁覆盖获取与填充以防并发首击；每次 HTTP 请求均设置超时。
+    拿不到响应(超时/连接失败/HTTP 错误)时记 _OM_FAIL_BACKOFF_S 秒退避(不超过 TTL):
+    否则持锁期间每个并发请求都会排队各等一次超时。上游已响应但数据畸形不缓存。"""
     try:
         key = (int(past_days), int(forecast_days))
         ttl = float(cache_s)
@@ -88,20 +91,34 @@ def fetch_openmeteo(past_days=1, forecast_days=3, cache_s=600):
             entry = _om_cache.get(key)
             if entry is not None and now - entry["ts"] < ttl:
                 _om_cache.move_to_end(key)
-                return _copy_om(entry["data"])
-            r = requests.get(OM_FORECAST_URL, params={
-                "latitude": OM_LAT, "longitude": OM_LON,
-                "hourly": "precipitation",
-                "past_days": key[0], "forecast_days": key[1],
-                "timezone": "Asia/Shanghai",
-            }, timeout=_HTTP_TIMEOUT, headers=_UA)
-            r.raise_for_status()
-            out = _validated_hourly(r.json())
-            fetched = time.monotonic()
-            _om_cache[key] = {"ts": fetched, "expires": fetched + ttl, "data": out}
-            _om_cache.move_to_end(key)
-            while len(_om_cache) > _OM_CACHE_MAX:
-                _om_cache.popitem(last=False)
+                return _copy_om(entry["data"]) if entry["data"] is not None else None
+
+            def _remember(data, ttl_s):
+                fetched = time.monotonic()
+                _om_cache[key] = {"ts": fetched, "expires": fetched + ttl_s, "data": data}
+                _om_cache.move_to_end(key)
+                while len(_om_cache) > _OM_CACHE_MAX:
+                    _om_cache.popitem(last=False)
+
+            try:
+                r = requests.get(OM_FORECAST_URL, params={
+                    "latitude": OM_LAT, "longitude": OM_LON,
+                    "hourly": "precipitation",
+                    "past_days": key[0], "forecast_days": key[1],
+                    "timezone": "Asia/Shanghai",
+                }, timeout=_HTTP_TIMEOUT, headers=_UA)
+                r.raise_for_status()
+            except Exception as e:
+                backoff = min(ttl, _OM_FAIL_BACKOFF_S)
+                _remember(None, backoff)
+                _log.warning("Open-Meteo 获取失败(%d 秒内直接回退演示雨情): %s", backoff, e)
+                return None
+            try:
+                out = _validated_hourly(r.json())
+            except Exception as e:
+                _log.warning("Open-Meteo 响应无效(回退演示雨情): %s", e)
+                return None
+            _remember(out, ttl)
             return _copy_om(out)
     except Exception as e:
         _log.warning("Open-Meteo 获取失败(回退演示雨情): %s", e)
