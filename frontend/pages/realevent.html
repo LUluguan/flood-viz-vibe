@@ -3,64 +3,72 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>真实洪涝事件 · UNet 反演水深 · 多事件</title>
+  <link rel="icon" type="image/svg+xml" href="/frontend/assets/favicon.svg" />
+  <link rel="stylesheet" href="/frontend/assets/common.css" />
+  <title>真实洪涝事件 · UNet 反演水深 · 洪涝可视化（vibe）</title>
   <link rel="stylesheet" href="/frontend/assets/cesium/Widgets/widgets.css" />
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body, #cesiumContainer { width: 100%; height: 100%; overflow: hidden; font-family: 'Microsoft YaHei', sans-serif; }
+    html, body, #cesiumContainer { width: 100%; height: 100%; overflow: hidden; font-family: var(--font); }
     #panel { position: absolute; top: 16px; left: 16px; width: 336px; max-height: calc(100% - 32px); overflow-y: auto;
       background: rgba(13,25,43,0.93); color: #e6f1ff; border: 1px solid rgba(79,195,247,0.35);
       border-radius: 12px; padding: 16px; z-index: 999; box-shadow: 0 8px 32px rgba(0,0,0,0.45); }
     #panel h1 { font-size: 15px; color: #4fc3f7; margin-bottom: 3px; }
-    #panel .sub { font-size: 11px; color: #9fb3cc; margin-bottom: 12px; }
+    #panel h1 .ico { width: 1.1em; height: 1.1em; }
+    .linkbar { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(79,195,247,0.2); font-size: 12px; }
+    .linkbar a { color: #4fc3f7; text-decoration: none; }
+    .linkbar a:hover { text-decoration: underline; }
+    #panel .sub { font-size: 12px; color: #9fb3cc; margin-bottom: 12px; }
     .pipe { display: flex; gap: 6px; margin-bottom: 10px; }
-    .pipe .step { flex: 1; text-align: center; font-size: 10px; color: #cfe6ff; }
+    .pipe .step { flex: 1; text-align: center; font-size: 12px; color: #cfe6ff; }
     .pipe .step .cap { margin-top: 2px; }
     .pipe img { width: 100%; height: 62px; object-fit: cover; border-radius: 6px; border: 1px solid rgba(79,195,247,0.3); }
     .pipe .wbox { width: 100%; height: 62px; border-radius: 6px; border: 1px solid rgba(79,195,247,0.3);
       background: rgba(33,150,243,0.18); display: flex; align-items: center; justify-content: center;
       font-size: 12px; color: #4fc3f7; font-weight: 700; flex-direction: column; }
-    .pipe .wbox small { font-size: 9px; color: #9fb3cc; font-weight: 400; }
+    .pipe .wbox small { font-size: 12px; color: #9fb3cc; font-weight: 400; }
     .row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
     .btn { flex: 1 1 30%; padding: 7px 4px; border: 1px solid rgba(79,195,247,0.4);
       background: rgba(79,195,247,0.08); color: #cfe6ff; border-radius: 8px; cursor: pointer;
-      font-size: 12px; text-align: center; }
-    .btn.active { background: #0288d1; color: #fff; border-color: #4fc3f7; }
-    .evbtn { flex: 1 1 100%; font-size: 11px; padding: 6px 4px; }
+      font-size: 12px; line-height: inherit; text-align: center; }
+    .btn:hover { background: rgba(79,195,247,0.2); }
+    .btn.active { background: var(--primary); color: #fff; border-color: #4fc3f7; }
+    .evbtn { flex: 1 1 100%; font-size: 12px; padding: 6px 4px; }
     .stats { background: rgba(255,255,255,0.04); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
     .stat { display: flex; justify-content: space-between; font-size: 12px; padding: 3px 0;
       border-bottom: 1px dashed rgba(255,255,255,0.08); }
     .stat:last-child { border-bottom: none; }
     .stat .k { color: #9fb3cc; } .stat .v { color: #4fc3f7; font-weight: 600; }
-    .compare { background: rgba(255,255,255,0.04); border-radius: 8px; padding: 10px; font-size: 11px; line-height: 1.65; color: #9fb3cc; }
+    .compare { background: rgba(255,255,255,0.04); border-radius: 8px; padding: 10px; font-size: 12px; line-height: 1.65; color: #9fb3cc; }
     .compare b { color: #4fc3f7; }
-    .legend { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #9fb3cc; margin-top: 10px; }
+    .legend { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #9fb3cc; margin-top: 10px; }
     .grad { flex: 1; height: 12px; border-radius: 6px; background: linear-gradient(90deg,#a6e3ff,#4fc3f7,#0277bd,#003366); }
-    .note { font-size: 11px; color: #6b8299; margin-top: 8px; line-height: 1.5; }
+    .note { font-size: 12px; color: var(--text-3); margin-top: 8px; line-height: 1.5; }
   </style>
 </head>
 <body>
-  <div id="cesiumContainer"></div>
-  <div id="panel">
-    <h1>真实洪涝事件 · UNet 反演水深</h1>
+  <div id="cesiumContainer" class="map-host"></div>
+  <div id="panel" class="map-panel">
+    <button type="button" class="sheet-toggle" aria-expanded="true" aria-controls="panel"><span class="sheet-toggle-text">收起</span> 事件与图层</button>
+    <h1><i data-ico="wave"></i> 真实洪涝事件 · UNet 反演水深</h1>
     <div class="sub" id="evName">加载事件列表...</div>
 
     <div class="row" id="evBtns"></div>
 
     <div class="pipe">
-      <div class="step"><img id="p1" src="" /><div class="cap">①卫星影像</div></div>
-      <div class="step"><img id="p2" src="" /><div class="cap">②UNet 掩膜</div></div>
+      <div class="step"><img id="p1" alt="卫星真彩影像缩略图" width="128" height="128" decoding="async" /><div class="cap">①卫星影像</div></div>
+      <div class="step"><img id="p2" alt="UNet 淹没掩膜缩略图" width="128" height="128" decoding="async" /><div class="cap">②UNet 掩膜</div></div>
       <div class="step"><div class="wbox" id="wbox">—<small>③水位W(m)</small></div></div>
-      <div class="step"><img id="p3" src="" /><div class="cap">④水深反演</div></div>
+      <div class="step"><img id="p3" alt="反演水深缩略图" width="128" height="128" decoding="async" /><div class="cap">④水深反演</div></div>
     </div>
 
     <div class="row" id="toggles">
-      <div class="btn active" data-l="truecolor">卫星真彩</div>
-      <div class="btn" data-l="mask">UNet 掩膜</div>
-      <div class="btn" data-l="depth">反演水深</div>
-      <div class="btn" data-l="sar_water">SAR 水体(灾中)</div>
-      <div class="btn" data-l="sar_base_water">SAR 水体(灾前)</div>
-      <div class="btn" data-l="sar_change">SAR 变化(新增水面)</div>
+      <button type="button" class="btn active" data-l="truecolor" aria-pressed="true">卫星真彩</button>
+      <button type="button" class="btn" data-l="mask" aria-pressed="false">UNet 掩膜</button>
+      <button type="button" class="btn" data-l="depth" aria-pressed="false">反演水深</button>
+      <button type="button" class="btn" data-l="sar_water" aria-pressed="false">SAR 水体(灾中)</button>
+      <button type="button" class="btn" data-l="sar_base_water" aria-pressed="false">SAR 水体(灾前)</button>
+      <button type="button" class="btn" data-l="sar_change" aria-pressed="false">SAR 变化(新增水面)</button>
     </div>
 
     <div class="stats" id="stats"></div>
@@ -72,9 +80,10 @@
     <div class="legend"><span>水深</span><div class="grad"></div><span>深</span></div>
 
     <div class="note" id="note"></div>
+    <div class="linkbar"><a href="index.html">← 返回三维场景</a> · <a href="welcome.html">首页</a></div>
   </div>
 
-  <script src="frontend/assets/common.js"></script>
+  <script src="/frontend/assets/common.js"></script>
   <script src="/frontend/assets/cesium/Cesium.js"></script>
 <script src="/frontend/assets/config.local.js"></script>
   <script>
@@ -87,6 +96,7 @@
       baseLayerPicker: false, animation: false, timeline: false, geocoder: false,
       homeButton: false, infoBox: false, sceneModePicker: false,
       navigationHelpButton: false, fullscreenButton: true,
+      skyBox: false, skyAtmosphere: false,   // 城市尺度看不到天空盒, 省去每次加载约 866KB 星空贴图
       imageryProvider: false   // 只挂天地图; 失效时 basemapFallback 动态加 Ion 兜底
     });
     FLOOD.basemapFallback(viewer, (window.FLOOD_KEYS && window.FLOOD_KEYS.tdt) || '');
@@ -132,7 +142,7 @@
 
     function switchEvent(id) {
       curEventId = id;
-      fetch('/api/realevent/' + id).then(function(r) { return r.json(); }).then(function(meta) {
+      FLOOD.getJSON('/api/realevent/' + id).then(function(meta) {
         R = meta;
         REAL_BASE = meta.dir ? 'realevent_out/' + meta.dir.split('/').pop() + '/' : 'realevent_out/';
         var rect = Cesium.Rectangle.fromDegrees(R.bbox[0], R.bbox[1], R.bbox[2], R.bbox[3]);
@@ -145,7 +155,7 @@
         });
         // 水面: UNet 掩膜矢量的实际淹没形状(失败回退包络矩形)
         clearWater();
-        fetch('/api/realevent_extent?event=' + id).then(function(r) { return r.json(); }).then(function(fc) {
+        FLOOD.getJSON('/api/realevent_extent?event=' + id).then(function(fc) {
           (fc.features || []).forEach(function(f) { addWater(f.geometry.coordinates[0], R.water_level_m); });
         }).catch(function() {
           var fb = R.flood_bbox || R.bbox;
@@ -179,14 +189,15 @@
       var el = document.getElementById('archive');
       if (!a) { el.style.display = 'none'; return; }
       el.style.display = 'block';
-      el.innerHTML = '<b>📋 事件档案</b><br/>' +
-        (a.summary || '') + '<br/>' +
-        '<span style="color:#8aa2bd">历时</span>: ' + (a.period || '--') + ' · ' +
-        '<span style="color:#8aa2bd">洪峰</span>: ' + (a.peak || '--') + '<br/>' +
-        '<span style="color:#8aa2bd">数据源</span>: ' + ((a.sources || []).join(' · ') || '--') + '<br/>' +
-        '<span style="color:#8aa2bd">方法</span>: ' + (a.method_note || '--') + '<br/>' +
-        '<span style="color:#8aa2bd">验证与局限</span>: ' + (a.validation_note || '--') + '<br/>' +
-        '<span style="color:#8aa2bd">参考</span>: ' + (a.reference || '--');
+      // 档案文字来自接口, 进 innerHTML 前统一转义
+      el.innerHTML = '<b>' + FLOOD.icon('list') + ' 事件档案</b><br/>' +
+        FLOOD.esc(a.summary || '') + '<br/>' +
+        '<span style="color:#8aa2bd">历时</span>: ' + FLOOD.esc(a.period || '--') + ' · ' +
+        '<span style="color:#8aa2bd">洪峰</span>: ' + FLOOD.esc(a.peak || '--') + '<br/>' +
+        '<span style="color:#8aa2bd">数据源</span>: ' + FLOOD.esc((a.sources || []).join(' · ') || '--') + '<br/>' +
+        '<span style="color:#8aa2bd">方法</span>: ' + FLOOD.esc(a.method_note || '--') + '<br/>' +
+        '<span style="color:#8aa2bd">验证与局限</span>: ' + FLOOD.esc(a.validation_note || '--') + '<br/>' +
+        '<span style="color:#8aa2bd">参考</span>: ' + FLOOD.esc(a.reference || '--');
     }
 
     function renderPanel() {
@@ -221,7 +232,8 @@
       var box = document.getElementById('evBtns');
       box.innerHTML = '';
       list.forEach(function(ev) {
-        var b = document.createElement('div');
+        var b = document.createElement('button');
+        b.type = 'button';
         b.className = 'btn evbtn'; b.dataset.ev = ev.id; b.textContent = ev.name;
         b.onclick = function() { switchEvent(ev.id); };
         box.appendChild(b);
@@ -234,8 +246,9 @@
 
     document.querySelectorAll('#toggles .btn').forEach(function(b) {
       b.onclick = function() {
-        document.querySelectorAll('#toggles .btn').forEach(function(x) { x.classList.remove('active'); });
+        document.querySelectorAll('#toggles .btn').forEach(function(x) { x.classList.remove('active'); x.setAttribute('aria-pressed', 'false'); });
         b.classList.add('active');
+        b.setAttribute('aria-pressed', 'true');
         curLayer = b.dataset.l;
         Object.keys(layers).forEach(function(k) { layers[k].show = (k === curLayer); });
       };

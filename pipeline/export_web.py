@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-export_web.py — 生成前端(flood.html)所需数据(写入 frontend/assets/data/, 2026-10 工程化整理):
+export_web.py — 生成前端所需数据(写入 frontend/assets/data/, 2026-10 工程化整理;
+  注: 原消费页 flood.html 已于 2026-12 删除, 其中 flood_scenarios.js / flood_depth_*.png 目前没有页面引用, buildings_3d.js 仍由主页使用):
   flood_scenarios.js   : 5 个重现期场景参数 + 研究区范围
   flood_depth_{T}y.png : 水深色带 PNG(蓝阶, 透明=未淹, 深蓝=河道/深水)
   buildings_3d.js      : 每栋建筑的地面高程(采样 DTM)+ 高度 + 轮廓

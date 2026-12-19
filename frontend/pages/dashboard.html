@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>广东降雨洪涝态势感知大屏</title>
+  <link rel="icon" type="image/svg+xml" href="/frontend/assets/favicon.svg" />
+  <link rel="stylesheet" href="/frontend/assets/common.css" />
+  <title>广东降雨洪涝态势感知大屏 · 洪涝可视化（vibe）</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { background: #07111f; color: #d7e6f5; font-family: 'Microsoft YaHei', sans-serif; overflow-x: hidden; }
@@ -14,46 +16,101 @@
       background-clip: text; color: transparent; }
     header .sub { color: #7f9bb8; font-size: 13px; margin-top: 6px; letter-spacing: 2px; }
     header .go3d { position: absolute; right: 0; top: 10px; padding: 9px 18px; font-size: 14px;
-      background: #0288d1; color: #fff; border: none; border-radius: 20px; cursor: pointer;
+      background: var(--primary); color: #fff; border: none; border-radius: 20px; cursor: pointer;
       box-shadow: 0 4px 16px rgba(2,136,209,0.4); }
-    header .go3d:hover { background: #039be5; }
-    .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-bottom: 18px; }
+    header .go3d:hover { background: var(--primary-hover); }
+    header .nav { position: absolute; left: 0; top: 14px; font-size: 13px; }
+    header .nav a { display: inline-block; padding: 4px 0; }
+    header .nav .ico { color: #4fc3f7; }
+    .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .kpis.impact { grid-template-columns: repeat(3, 1fr); }
     .kpi { background: linear-gradient(160deg, rgba(28,49,74,0.9), rgba(13,25,43,0.9));
       border: 1px solid rgba(79,195,247,0.25); border-radius: 12px; padding: 16px 14px; text-align: center; }
     .kpi .n { font-size: 26px; font-weight: 700; color: #4fc3f7; font-variant-numeric: tabular-nums; }
     .kpi .n.warn { color: #ffb74d; }
     .kpi .l { font-size: 12px; color: #8fa6c0; margin-top: 6px; }
-    .grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; }
+    .grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 16px; }
+    .grid.solo { grid-template-columns: minmax(0, 1fr); }   /* 降雨数据缺失时收起空面板, 让右图占满 */
     .card { background: rgba(13,25,43,0.85); border: 1px solid rgba(79,195,247,0.22);
       border-radius: 12px; padding: 12px; }
     .card h2 { font-size: 15px; color: #a9c6e2; font-weight: 600; padding: 2px 4px 8px;
       border-bottom: 1px solid rgba(79,195,247,0.15); margin-bottom: 6px; }
     .chart { width: 100%; height: 300px; }
-    .row2 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; }
+    .row2 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
     .btnrow { text-align: center; margin: 14px 0 6px; }
     .btnrow .b { display: inline-block; padding: 7px 16px; margin: 0 5px; border-radius: 16px;
       background: rgba(79,195,247,0.1); border: 1px solid rgba(79,195,247,0.4); color: #cfe6ff;
-      cursor: pointer; font-size: 13px; }
-    .btnrow .b.active { background: #0288d1; color: #fff; }
-    .note { color: #5f7893; font-size: 11px; text-align: center; margin-top: 14px; }
+      cursor: pointer; font-size: 13px; line-height: inherit; }
+    .btnrow .b:hover { background: rgba(79,195,247,0.2); }
+    .btnrow .b.active { background: var(--primary); color: #fff; }
+    .note { color: var(--text-3); font-size: 12px; text-align: center; margin-top: 14px; }
     .unet-module { margin-top: 16px; }
     .unet-strip { display: flex; gap: 12px; overflow-x: auto; padding: 8px 2px; }
     .unet-item { flex: 0 0 auto; width: 170px; background: rgba(255,255,255,0.03);
       border-radius: 8px; padding: 8px; border: 1px solid rgba(79,195,247,0.12); }
     .unet-item .t { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
     .unet-item .t img { width: 100%; height: 52px; object-fit: cover; border-radius: 3px; display: block; }
-    .unet-item .cap { font-size: 10px; text-align: center; color: #7f9bb8; margin-top: 2px; }
+    .unet-item .cap { font-size: 12px; text-align: center; color: #7f9bb8; margin-top: 2px; }
     .unet-item .iou { text-align: center; font-size: 15px; color: #4fc3f7; font-weight: 700; margin-top: 5px; }
-    .unet-item .nm { font-size: 10px; color: #5f7893; text-align: center; margin-top: 2px;
+    .unet-item .nm { font-size: 12px; color: var(--text-3); text-align: center; margin-top: 2px;
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .unet-up { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-top: 10px;
       border-top: 1px solid rgba(79,195,247,0.15); flex-wrap: wrap; }
-    .unet-up input { color: #cfe6ff; font-size: 12px; }
-    .unet-up button { padding: 6px 16px; background: #0288d1; color: #fff; border: none;
+    .unet-up .file-in { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .unet-up .file-btn { padding: 6px 14px; border: 1px solid rgba(79,195,247,0.4); border-radius: 6px; background: rgba(79,195,247,0.08); color: #cfe6ff; font-size: 13px; cursor: pointer; }
+    .unet-up .file-in:focus-visible + .file-btn { outline: 2px solid #4fc3f7; outline-offset: 2px; }
+    .unet-up .file-name { font-size: 12px; color: var(--text-3); }
+    .unet-up button { padding: 6px 16px; background: var(--primary); color: #fff; border: none;
       border-radius: 6px; cursor: pointer; font-size: 13px; }
+    .unet-up button:hover { background: var(--primary-hover); }
     .unet-up img { max-height: 90px; border-radius: 6px; border: 1px solid rgba(79,195,247,0.4); }
     .unet-up .msg { font-size: 12px; color: #7f9bb8; }
     #loading { text-align: center; color: #4fc3f7; padding: 60px; font-size: 15px; }
+    /* 窄屏: 原先标题、左上导航、右上按钮三者绝对定位互相重叠, 指标卡被撑出屏幕(内容宽 630px) */
+    @media (max-width: 1180px) { header h1 { font-size: 24px; letter-spacing: 2px; } }
+    @media (max-width: 860px) {
+      header { padding: 4px 0 12px; }
+      header h1 { font-size: 20px; letter-spacing: 1px; }
+      header .sub { letter-spacing: 0; font-size: 12px; }
+      header .nav { position: static; margin-top: 8px; line-height: 2; }
+      header .go3d { position: static; display: block; margin: 8px auto 0; }
+      .kpis, .kpis.impact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid, .row2 { grid-template-columns: minmax(0, 1fr); }
+      .kpi .n { font-size: 22px; }
+      .btnrow .b { margin: 0 3px 6px; }
+    }
+    /* 大屏(≥1500×860)一屏放完: 原先 1920×1080 下也要滚动(内容约 1430px)。把各行容器打散(display: contents),
+       让卡片直接参与 #content 的 18 列网格 —— 9 张指标卡并成一行, 5 张图表并成一行并吃掉剩余高度。 */
+    @media (min-width: 1500px) and (min-height: 860px) {
+      .wrap { max-width: 1840px; height: 100vh; box-sizing: border-box; padding: 12px 22px 10px; display: flex; flex-direction: column; }
+      header { flex: none; padding: 0 0 8px; }
+      header .nav { top: 8px; }
+      #content { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 10px;
+        grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto; }
+      #rainDash, .btnrow, .unet-module, .note { grid-column: 1 / -1; margin: 0 !important; }
+      .grid .card, .row2 .card { display: flex; flex-direction: column; min-height: 0; }
+      #kpis, #impactBar, .grid, .row2 { display: contents; }
+      /* 行号写死: 靠自动放置的话, 异步到达的 3 张影响指标卡会把第一张图表卡挤到指标行里, 数据到齐再挪下来(布局偏移 0.25) */
+      #rainDash { grid-row: 1; }
+      #btnrow { grid-row: 2; }
+      #content > .btnrow:not(#btnrow) { grid-row: 3; }
+      #content .kpi { grid-row: 4; grid-column: span 2; padding: 10px 6px; }
+      .grid .card, .row2 .card { grid-row: 5; }
+      .unet-module { grid-row: 6; }
+      .note { grid-row: 7; }
+      .kpi .n { font-size: 23px; } .kpi .l { margin-top: 3px; }
+      #content .card { margin: 0; }
+      .grid .card:nth-child(1) { grid-column: span 5; }
+      .grid .card:nth-child(2) { grid-column: span 5; }
+      .grid.solo .card:nth-child(2) { grid-column: span 6; }
+      .row2 .card { grid-column: span 3; }
+      .grid.solo ~ .row2 .card { grid-column: span 4; }
+      .grid .chart, .row2 .chart { flex: 1 1 auto; height: auto; min-height: 180px; }
+      .card h2 { padding: 2px 4px 6px; }
+      .unet-item .t img { height: 46px; }
+      .unet-up { margin-top: 6px; padding-top: 6px; }
+      #unetEval { margin-top: 6px !important; }
+    }
   </style>
 </head>
 <body>
@@ -61,12 +118,12 @@
     <header>
       <h1>广东降雨洪涝态势感知大屏</h1>
       <div class="sub">广州市 · 珠江新城 / 广州塔 · 洪涝可视化（vibe）</div>
-      <button class="go3d" onclick="location.href='index.html'">进入三维场景 →</button>
-      <div style="position:absolute;left:0;top:14px;font-size:13px"><a href="unet.html" style="color:#4fc3f7;text-decoration:none">🧠 UNet 水体提取</a> &nbsp; <a href="analysis.html" style="color:#4fc3f7;text-decoration:none">🗺 GeoScene 2D 分析</a></div>
+      <button type="button" class="go3d" id="go3d">进入三维场景 →</button>
+      <div class="nav"><a href="index.html" style="color:#4fc3f7;text-decoration:none"><i data-ico="home"></i> 三维场景</a> &nbsp; <a href="unet.html" style="color:#4fc3f7;text-decoration:none"><i data-ico="network"></i> UNet 水体提取</a> &nbsp; <a href="analysis.html" style="color:#4fc3f7;text-decoration:none"><i data-ico="map"></i> GeoScene 2D 分析</a></div>
     </header>
     <div id="loading">正在连接服务层 API...</div>
-    <div id="content" style="display:none">
-      <div class="card" id="rainDash" style="margin-bottom:14px">🌧 实时雨情加载中...</div>
+    <div id="content" hidden>
+      <div class="card" id="rainDash" style="margin-bottom:14px">实时雨情加载中...</div>
       <div class="btnrow" id="btnrow"></div>
       <div class="btnrow" style="margin-bottom:14px">
         <span style="color:#7f9bb8;font-size:12px;margin-right:6px;align-self:center">数字孪生「四预」:</span>
@@ -76,7 +133,7 @@
         <a class="fp" href="index.html?feat=evac" style="color:#4fc3f7;font-size:12px;text-decoration:none;border:1px solid rgba(79,195,247,0.35);border-radius:999px;padding:3px 12px">预案 · 疏散分析</a>
       </div>
       <div class="kpis" id="kpis"></div>
-      <div class="kpis" id="impactBar" style="grid-template-columns:repeat(3,1fr)"></div>
+      <div class="kpis impact" id="impactBar"></div>
       <div class="grid">
         <div class="card"><h2>降雨态势 · 研究区逐月降雨(mm)</h2><div class="chart" id="cRain"></div></div>
         <div class="card"><h2>重现期 · 雨量 / 水位 / 淹没面积</h2><div class="chart" id="cRet"></div></div>
@@ -94,8 +151,9 @@
         <div class="unet-strip" id="unetStrip"></div>
         <div class="unet-up">
           <span class="msg">在线推理(上传 5 波段 GeoTIFF):</span>
-          <input type="file" id="unetFile" accept=".tif,.tiff" />
-          <button onclick="doPredictDash()">识别水体</button>
+          <input type="file" id="unetFile" accept=".tif,.tiff" class="file-in" />
+          <label for="unetFile" class="file-btn">选择 GeoTIFF</label><span class="file-name" id="unetFileName"></span>
+          <button type="button" id="predictDash">识别水体</button>
           <span id="unetUpResult"></span>
         </div>
         <div id="unetEval" style="margin-top:10px;font-size:12px;color:#8aa2bd;line-height:1.8"></div>
@@ -105,9 +163,9 @@
     </div>
   </div>
 
-  <script src="frontend/assets/common.js"></script>
+  <script src="/frontend/assets/common.js"></script>
   <script src="/frontend/assets/echarts.min.js"></script>
-  <script src="frontend/assets/data/unet_samples.js"></script>
+  <script src="/frontend/assets/data/unet_samples.js"></script>
   <script>
     var scenes = [], rainData = null, hist = null, cur = null;
     var cDepthChart = null, cWarnChart = null, cZoneChart = null;
@@ -130,7 +188,7 @@
         kpi('反演水位(±20%雨量区间)', wN, true) + kpi('淹没面积(区间)', aN, true) +
         kpi('平均水深', s.mean_depth_m + ' m') + kpi('最大水深(岸侧)', s.max_depth_m + ' m', true);
       // 影响与损失(随重现期联动)
-      fetch('/api/impact?return_period=' + s.return_period_y).then(function(r) { return r.json(); }).then(function(im) {
+      FLOOD.getJSON('/api/impact?return_period=' + s.return_period_y).then(function(im) {
         var box = document.getElementById('impactBar');
         if (!box || im.error) return;
         var loss = im.estimated_loss_wan >= 10000 ?
@@ -152,15 +210,15 @@
         var mx = Math.max.apply(null, d.trend_12h.map(function(t) { return t.mm; }).concat([1]));
         var bars = d.trend_12h.map(function(t) {
           return '<i style="flex:1;height:' + Math.max(2, Math.round(t.mm / mx * 26)) +
-            'px;background:linear-gradient(180deg,#4fc3f7,#0288d1);border-radius:1px" title="' + t.hour + ' ' + t.mm + 'mm"></i>';
+            'px;background:linear-gradient(180deg,#4fc3f7,var(--primary));border-radius:1px" title="' + t.hour + ' ' + t.mm + 'mm"></i>';
         }).join('');
         el.innerHTML = '<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">' +
-          '<span style="font-size:20px">🌧</span>' +
+          '<span style="font-size:20px;color:#4fc3f7;display:inline-flex">' + FLOOD.icon('rain') + '</span>' +
           '<span>当前 <b style="color:#4fc3f7">' + d.city_hour_rain_mm + ' mm/h</b> · ' + d.intensity_level + '</span>' +
           '<span>24h 累计 <b style="color:#4fc3f7">' + d.city_rain24h_mm + ' mm</b></span>' +
           '<span style="color:#8fa6c0">' + d.advice + '</span>' +
           '<span style="display:flex;align-items:flex-end;gap:2px;height:28px;min-width:160px">' + bars + '</span>' +
-          '<span style="margin-left:auto;color:#5f7893;font-size:10px">演示数据 · ' + d.updated_at.slice(11) + '</span></div>';
+          '<span style="margin-left:auto;color:var(--text-3);font-size:12px">演示数据 · ' + FLOOD.esc(d.updated_at.slice(11)) + '</span></div>';
       }).catch(function() {});
     }
     fetchRainDash();
@@ -170,19 +228,20 @@
     FLOOD.getJSON('unet_out/eval_metrics.json').then(function(m) {
       if (!m || !m.macro) return;
       var el = document.getElementById('unetEval');
-      if (el) el.innerHTML = '📊 演示样本集精度: IoU <b style="color:#4fc3f7">' + m.macro.iou +
+      if (el) el.innerHTML = FLOOD.icon('chart') + ' 演示样本集精度: IoU <b style="color:#4fc3f7">' + FLOOD.esc(m.macro.iou) +
         '</b> · F1 <b style="color:#4fc3f7">' + m.macro.f1 + '</b> · Precision ' + m.macro.precision +
         ' · Recall ' + m.macro.recall + ' (' + m.n_samples + ' 对样本, ' + m.generated_at + ')';
     }).catch(function() {});
 
     function renderAll() {
-      document.getElementById('loading').style.display = 'none';
-      document.getElementById('content').style.display = 'block';
+      document.getElementById('loading').hidden = true;
+      document.getElementById('content').hidden = false;
       cur = scenes[scenes.length - 1];
 
       var br = document.getElementById('btnrow');
       scenes.forEach(function(s) {
-        var b = document.createElement('span');
+        var b = document.createElement('button');
+        b.type = 'button';
         b.className = 'b' + (s === cur ? ' active' : '');
         b.textContent = s.return_period_y + '年';
         b.onclick = function() {
@@ -210,8 +269,10 @@
           series: rainSeries
         });
       } else {
-        document.getElementById('cRain').innerHTML =
-          '<div style="color:#6b8299;text-align:center;padding-top:42px;font-size:13px;">降雨数据缺失(precip_tif 未分发)</div>';
+        // 新 clone 与镜像不带 precip_tif: 原先留下半屏空面板, 现在收起它并让右图占满
+        document.querySelector('.grid').classList.add('solo');
+        document.getElementById('cRain').closest('.card').hidden = true;
+        FLOOD.toast('逐月降雨数据未随仓库分发(precip_tif), 「降雨态势」面板已收起', 'info');
       }
 
       // 重现期对比
@@ -250,9 +311,12 @@
       // 预警等级
       cWarnChart = chart('cWarn', {
         tooltip: { trigger: 'item' },
-        legend: { orient: 'vertical', right: 10, top: 'center', textStyle: { color: '#9fb3cc' } },
-        series: [{ type: 'pie', radius: ['42%', '68%'], center: ['42%', '50%'],
-          label: { color: '#cfe6ff', formatter: '{b}\n{d}%' },
+        // 图例放底部、标签沿外侧对齐: 原先外侧标签与右侧图例互相重叠
+        legend: { bottom: 0, left: 'center', itemWidth: 12, itemHeight: 12, textStyle: { color: '#a9c3dc', fontSize: 12 } },
+        series: [{ type: 'pie', radius: ['38%', '60%'], center: ['50%', '43%'],
+          label: { color: '#cfe6ff', fontSize: 12, position: 'outside', alignTo: 'edge', edgeDistance: 6,
+            lineHeight: 16, formatter: '{b}\n{d}%' },
+          labelLine: { length: 10, length2: 8 },
           data: Object.keys(hist.warn).map(function(k) {
             return { name: k + '色预警', value: hist.warn[k], itemStyle: { color: warnColors[k] } };
           }) }]
@@ -262,7 +326,7 @@
 
     // 分区淹没程度柱状图(随重现期联动)
     function loadZone(T) {
-      fetch('/api/zone_flood?return_period=' + T).then(function(r) { return r.json(); }).then(function(d) {
+      FLOOD.getJSON('/api/zone_flood?return_period=' + T).then(function(d) {
         if (!d || !d.zones) return;
         var labels = d.zones.map(function(_, i) { return '区' + (i + 1); });
         var opt = {
@@ -282,16 +346,21 @@
       }).catch(function() {});
     }
 
+    var CHARTS = [];
     function chart(id, opt) {
       var c = echarts.init(document.getElementById(id));
       c.setOption(opt);
-      window.addEventListener('resize', function() { c.resize(); });
+      CHARTS.push(c);
       return c;
     }
+    function resizeCharts() { CHARTS.forEach(function (c) { c.resize(); }); }
+    window.addEventListener('resize', resizeCharts);
+    // 异步到达的内容(雨情条、精度卡)会改变图表所在行的高度: 稍后统一按最终尺寸重排一次
+    setTimeout(resizeCharts, 1200);
 
     // 水深分布/预警等级/分区柱状随重现期联动
     function loadHist(T) {
-      fetch('/api/depth_hist?return_period=' + T).then(function(r) { return r.json(); }).then(function(h) {
+      FLOOD.getJSON('/api/depth_hist?return_period=' + T).then(function(h) {
         if (h && h.error) throw new Error(h.error);
         if (!h || !h.counts) return;
         hist = h;
@@ -331,9 +400,9 @@
         var d = document.createElement('div');
         d.className = 'unet-item';
         d.innerHTML = '<div class="t">' +
-          '<div><img src="unet_out/samples/' + s.name + '_img.png"><div class="cap">原图</div></div>' +
-          '<div><img src="unet_out/samples/' + s.name + '_pred.png"><div class="cap" style="color:#4fc3f7">预测</div></div>' +
-          '<div><img src="unet_out/samples/' + s.name + '_gt.png"><div class="cap" style="color:#69f0ae">真值</div></div>' +
+          '<div><img src="/unet_out/samples/' + s.name + '_img.png" alt="' + FLOOD.esc(s.name) + ' 原图" width="128" height="128" loading="lazy" decoding="async"><div class="cap">原图</div></div>' +
+          '<div><img src="/unet_out/samples/' + s.name + '_pred.png" alt="' + FLOOD.esc(s.name) + ' UNet 预测" width="128" height="128" loading="lazy" decoding="async"><div class="cap" style="color:#4fc3f7">预测</div></div>' +
+          '<div><img src="/unet_out/samples/' + s.name + '_gt.png" alt="' + FLOOD.esc(s.name) + ' 人工标注真值" width="128" height="128" loading="lazy" decoding="async"><div class="cap" style="color:#69f0ae">真值</div></div>' +
         '</div>' +
         '<div class="iou">IoU ' + s.iou + '</div>' +
         '<div class="nm">' + s.name + '</div>';
@@ -343,7 +412,7 @@
 
     function doPredictDash() {
       var f = document.getElementById('unetFile').files[0];
-      if (!f) { alert('请先选择 5 波段 GeoTIFF 文件'); return; }
+      if (!f) { FLOOD.toast('请先选择 5 波段 GeoTIFF 文件', 'info'); return; }
       var r = document.getElementById('unetUpResult');
       var problem = FLOOD.geoTiffProblem(f);
       if (problem) { r.innerHTML = '<span style="color:#ff6b6b">' + problem + '</span>'; return; }
@@ -353,12 +422,18 @@
         if (!resp.ok) return resp.json().then(function(e) { throw new Error(e.error || resp.status); });
         return resp.blob();
       }).then(function(blob) {
-        r.innerHTML = '<img src="' + URL.createObjectURL(blob) + '">';
+        r.innerHTML = '<img src="' + URL.createObjectURL(blob) + '" alt="水体掩膜预测结果(白色为水体)">';
       }).catch(function(e) {
         // 错误文案可能来自服务端/浏览器(含响应片段), 进 innerHTML 前转义
         r.innerHTML = '<span style="color:#ff6b6b">失败: ' + FLOOD.esc((e && e.message) || e) + '</span>';
       });
     }
+    document.getElementById('predictDash').addEventListener('click', doPredictDash);
+    document.getElementById('go3d').addEventListener('click', function () { location.href = 'index.html'; });
+    document.getElementById('unetFile').addEventListener('change', function () {
+      var f = this.files && this.files[0];
+      document.getElementById('unetFileName').textContent = f ? f.name : '';
+    });
   </script>
 </body>
 </html>

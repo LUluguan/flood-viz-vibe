@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="/frontend/assets/favicon.svg" />
+  <link rel="stylesheet" href="/frontend/assets/common.css" />
   <title>洪涝可视化（vibe）· 三维城市降雨洪涝可视化表达</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -19,15 +21,16 @@
     .card { background: rgba(255,255,255,0.05); border: 1px solid rgba(79,195,247,0.25); border-radius: 14px;
       padding: 22px 18px; text-decoration: none; color: inherit; transition: all .18s; display: block; }
     .card:hover { background: rgba(79,195,247,0.12); border-color: #4fc3f7; transform: translateY(-3px); }
-    .card .icon { font-size: 30px; margin-bottom: 10px; }
-    .card h3 { font-size: 15px; margin-bottom: 8px; color: #4fc3f7; }
+    .card .icon { font-size: 30px; margin-bottom: 10px; color: var(--accent); }
+    .card h2 { font-size: 15px; margin-bottom: 8px; color: #4fc3f7; }
+    h2 { font-size: 15px; margin: 0 0 8px; }
     .card p { font-size: 12px; color: #9fb3cc; line-height: 1.7; }
     .tech { margin-top: 30px; background: rgba(255,255,255,0.04); border: 1px solid rgba(79,195,247,0.18);
       border-radius: 14px; padding: 22px 24px; font-size: 13px; line-height: 1.9; color: #b9cbe0; }
     .tech b { color: #4fc3f7; }
     .tech .flow { margin: 10px 0; padding: 12px 14px; background: rgba(0,0,0,0.25); border-radius: 10px;
       font-family: Consolas, monospace; font-size: 12px; color: #8fe3ff; }
-    .foot { margin-top: 30px; font-size: 12px; color: #6b8299; text-align: center; line-height: 1.8; }
+    .foot { margin-top: 30px; font-size: 12px; color: var(--text-3); text-align: center; line-height: 1.8; }
     @media (max-width: 980px) { .cards { grid-template-columns: repeat(2, 1fr); } }
     @media (max-width: 720px) { .cards { grid-template-columns: 1fr; } }
   </style>
@@ -40,43 +43,43 @@
 
     <div class="cards">
       <a class="card" href="index.html">
-        <div class="icon">🌊</div>
-        <h3>三维洪涝模拟</h3>
-        <p>珠江新城三维场景：重现期模拟 / 真实事件 / 在线模拟三模式，分区淹没标签、易涝点定位、24h 演进动画、分级预警、疏散路径、防汛智能问答(💬)、专题图导出。</p>
+        <div class="icon"><i data-ico="wave"></i></div>
+        <h2>三维洪涝模拟</h2>
+        <p>珠江新城三维场景：重现期模拟 / 真实事件 / 在线模拟三模式，分区淹没标签、易涝点定位、24h 演进动画、分级预警、疏散路径、防汛智能问答、专题图导出。</p>
       </a>
       <a class="card" href="dashboard.html">
-        <div class="icon">📊</div>
-        <h3>数据大屏</h3>
+        <div class="icon"><i data-ico="chart"></i></div>
+        <h2>数据大屏</h2>
         <p>KPI 指标、逐月降雨态势、水深分布与预警等级、分区淹没对比，随重现期联动。</p>
       </a>
       <a class="card" href="realevent.html">
-        <div class="icon">🧠</div>
-        <h3>真实事件 · UNet 反演水深</h3>
+        <div class="icon"><i data-ico="network"></i></div>
+        <h2>真实事件 · UNet 反演水深</h2>
         <p>北江英德 2022-06 / 梅州蕉岭 2024-06 真实卫星影像，UNet 提取淹没范围、水位反演得到三维水深，支持灾前/灾中 SAR 对比。</p>
       </a>
       <a class="card" href="analysis.html">
-        <div class="icon">🗺</div>
-        <h3>GeoScene 2D 分析</h3>
+        <div class="icon"><i data-ico="map"></i></div>
+        <h2>GeoScene 2D 分析</h2>
         <p>基于 GeoScene API for JavaScript 消费 GeoScene Online 托管要素服务：重现期过滤、专题渲染、属性查询。</p>
       </a>
       <a class="card" href="compare.html">
-        <div class="icon">⚖</div>
-        <h3>情景双屏对比</h3>
+        <div class="icon"><i data-ico="scale"></i></div>
+        <h2>情景双屏对比</h2>
         <p>A/B 双屏任选重现期或自定义雨量，淹没范围地图 + 统计 + 预警自动对比，支撑设防标准与海绵城市方案论证。</p>
       </a>
       <a class="card" href="mobile.html">
-        <div class="icon">📱</div>
-        <h3>移动公众报汛</h3>
+        <div class="icon"><i data-ico="phone"></i></div>
+        <h2>移动公众报汛</h2>
         <p>手机 H5：实时雨情与分级预警查看，积水点拍照随手报(自动定位)；管理员登录后可核实/处置/标记误报。</p>
       </a>
       <a class="card" href="login.html">
-        <div class="icon">🔐</div>
-        <h3>用户登录</h3>
+        <div class="icon"><i data-ico="lock"></i></div>
+        <h2>用户登录</h2>
         <p>管理员登录后可审核公众报汛。默认安全模式（FLOOD_DEMO=0），首次初始化需维护者设置强口令；已有弱口令须由维护者重设，不删除用户表。仅显式 FLOOD_DEMO=1 且本机访问时提供演示账号，生产保持 0。</p>
       </a>
       <a class="card" href="index.html?feat=evac">
-        <div class="icon">🛟</div>
-        <h3>应急决策支持</h3>
+        <div class="icon"><i data-ico="lifebuoy"></i></div>
+        <h2>应急决策支持</h2>
         <p>预警发布(蓝/黄/橙/红四级)、避难场所筛选、A* 避水疏散路径(涉水代价感知)、孤岛待援识别——点击直达三维场景并自动演示「疏散分析」。</p>
       </a>
     </div>
@@ -95,5 +98,6 @@
       建议使用 Chrome/Edge 打开；三维场景需联网加载天地图底图（可点击右上角按钮切换底图源）。
     </div>
   </div>
+  <script src="/frontend/assets/common.js"></script>
 </body>
 </html>

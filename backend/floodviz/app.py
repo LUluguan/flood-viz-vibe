@@ -1998,7 +1998,7 @@ _PAGE_DIR = os.path.join(ROOT, "frontend", "pages")
 # 页面 2026-12 迁入 frontend/pages/: 对外 URL 仍是 /index.html 等(文档、邮件链接、收藏夹不变)。
 # 显式白名单而非通配: 只可能读到这 12 个文件, 不可能借页面路由穿越目录。
 _PAGE_NAMES = frozenset({
-    "index", "welcome", "dashboard", "realevent", "unet", "flood",
+    "index", "welcome", "dashboard", "realevent", "unet",
     "analysis", "compare", "mobile", "login", "subscription", "thematic",
 })
 

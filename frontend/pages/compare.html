@@ -3,37 +3,55 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="/frontend/assets/favicon.svg" />
+  <link rel="stylesheet" href="/frontend/assets/common.css" />
   <title>情景双屏对比 · 洪涝可视化（vibe）</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { font-family: 'Microsoft YaHei', sans-serif; background: #0a1626; color: #e6f1ff; min-height: 100vh; }
-    .hd { display: flex; align-items: baseline; gap: 14px; padding: 14px 20px 10px;
+    .hd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 14px 20px 10px;
       background: rgba(13,25,43,0.9); border-bottom: 1px solid rgba(79,195,247,0.25); }
     .hd h1 { font-size: 18px; color: #4fc3f7; letter-spacing: 1px; }
+    .hd h1 .ico { width: 1.1em; height: 1.1em; }
     .hd a { color: #9fb3cc; font-size: 12.5px; text-decoration: none; }
     .hd a:hover { color: #4fc3f7; }
     .cols { display: flex; gap: 14px; padding: 14px 20px; flex-wrap: wrap; }
     .pane { flex: 1 1 460px; background: rgba(13,25,43,0.85); border: 1px solid rgba(79,195,247,0.3);
       border-radius: 12px; padding: 14px; min-width: 0; }
     .pane h2 { font-size: 15px; margin-bottom: 10px; }
-    .pane.a h2 { color: #4fc3f7; } .pane.b h2 { color: #ffb74d; }
-    .lvbar { padding: 7px 10px; border-radius: 7px; font-size: 12.5px; font-weight: 700; color: #fff; margin-bottom: 10px; }
+    .pane.sideA h2 { color: #4fc3f7; } .pane.sideB h2 { color: #ffb74d; }
+    /* 预警条用深色字: 白字压在蓝/黄/橙预警色上对比度只有 2.0–2.6:1 */
+    .lvbar { padding: 7px 10px; border-radius: 7px; font-size: 12.5px; font-weight: 700; color: #0d192f; margin-bottom: 10px; }
     .row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
     .btn { flex: 1 1 15%; padding: 7px 2px; border: 1px solid rgba(79,195,247,0.4); background: rgba(79,195,247,0.08);
-      color: #cfe6ff; border-radius: 7px; cursor: pointer; font-size: 12px; text-align: center; }
+      color: #cfe6ff; border-radius: 7px; cursor: pointer; font-size: 12px; line-height: inherit; white-space: nowrap; text-align: center; }
     .btn:hover { background: rgba(79,195,247,0.2); }
-    .btn.active { background: #0288d1; color: #fff; border-color: #4fc3f7; }
+    .btn.active { background: var(--primary); color: #fff; border-color: #4fc3f7; }
     canvas { width: 100%; border-radius: 8px; border: 1px solid rgba(79,195,247,0.35); background: #10263e; display: block; }
     .stats { margin-top: 10px; background: rgba(255,255,255,0.04); border-radius: 8px; padding: 10px 12px; }
     .stat { display: flex; justify-content: space-between; font-size: 12.5px; padding: 3px 0;
       border-bottom: 1px dashed rgba(255,255,255,0.07); }
     .stat:last-child { border-bottom: none; }
     .stat .k { color: #9fb3cc; } .stat .v { color: #4fc3f7; font-weight: 600; }
-    .pane.b .stat .v { color: #ffb74d; }
+    .pane.sideB .stat .v { color: #ffb74d; }
     .custom { display: flex; gap: 6px; margin-bottom: 10px; }
     .custom input { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid rgba(79,195,247,0.4);
       background: rgba(13,25,43,0.7); color: #e6f1ff; border-radius: 7px; font-size: 12.5px; }
-    .custom .go { padding: 7px 14px; background: #0288d1; border-radius: 7px; cursor: pointer; font-size: 12.5px; font-weight: 600; }
+    .custom .go { flex: none; padding: 7px 14px; border: 0; background: var(--primary); color: #fff; border-radius: 7px; cursor: pointer; font-size: 12.5px; font-weight: 600; line-height: inherit; }
+    .custom .go:hover { background: var(--primary-hover); }
+    .diffwrap { display: flex; gap: 14px; align-items: center; margin-top: 12px; }
+    .diffwrap canvas { flex: 1 1 620px; min-width: 0; height: auto; }
+    .dlegend { flex: 0 0 180px; display: grid; gap: 6px; font-size: 12px; color: #cfe6ff; }
+    .dlegend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; }
+    @media (max-width: 1000px) { .pane { flex: 1 1 100%; } }
+    @media (max-width: 720px) {
+      .hd { padding: 12px 14px 8px; }
+      .hd .hint { display: none; }
+      .cols { padding: 12px 14px; }
+      .diff, .note { margin: 0 14px 24px; }
+      .diffwrap { flex-direction: column; align-items: stretch; }
+      .dlegend { flex: auto; grid-template-columns: repeat(3, auto); justify-content: start; }
+    }
     .diff { margin: 0 20px 30px; background: rgba(13,25,43,0.85); border: 1px solid rgba(79,195,247,0.3);
       border-radius: 12px; padding: 14px; }
     .diff h2 { font-size: 15px; color: #4fc3f7; margin-bottom: 10px; }
@@ -42,33 +60,33 @@
     th:first-child, td:first-child { text-align: left; color: #9fb3cc; }
     th { color: #cfe6ff; font-size: 12.5px; }
     td.up { color: #ff8a80; } td.dn { color: #81c784; }
-    .note { margin: 0 20px 30px; font-size: 11px; color: #6b8299; line-height: 1.7; }
+    .note { margin: 0 20px 30px; font-size: 12px; color: var(--text-3); line-height: 1.7; }
   </style>
 </head>
 <body>
   <div class="hd">
-    <h1>⚖ 情景双屏对比</h1>
+    <h1><i data-ico="scale"></i> 情景双屏对比</h1>
     <a href="index.html">← 三维场景</a> <a href="welcome.html">首页</a>
-    <span style="margin-left:auto;font-size:11px;color:#6b8299">左屏 A vs 右屏 B · 淹没范围 / 统计 / 预警自动对比</span>
+    <span class="hint" style="margin-left:auto;font-size:12px;color:var(--text-3)">左屏 A vs 右屏 B · 淹没范围 / 统计 / 预警自动对比</span>
   </div>
   <div class="cols">
-    <div class="pane a" id="paneA">
+    <div class="pane sideA" id="paneA">
       <h2>A 屏(现状参照)</h2>
       <div class="row" id="btnsA"></div>
       <div class="custom">
-        <input id="rainA" type="number" min="10" max="2000" placeholder="自定义24h雨量(mm)" />
-        <div class="go" id="goA">模拟</div>
+        <input id="rainA" type="number" min="10" max="2000" placeholder="自定义24h雨量(mm)" aria-label="A 屏自定义 24h 雨量(毫米)" />
+        <button type="button" class="go" id="goA">模拟</button>
       </div>
       <div class="lvbar" id="lvA">--</div>
       <canvas id="cvA" width="620" height="560"></canvas>
       <div class="stats" id="stA"></div>
     </div>
-    <div class="pane b" id="paneB">
+    <div class="pane sideB" id="paneB">
       <h2>B 屏(对比情景)</h2>
       <div class="row" id="btnsB"></div>
       <div class="custom">
-        <input id="rainB" type="number" min="10" max="2000" placeholder="自定义24h雨量(mm)" />
-        <div class="go" id="goB">模拟</div>
+        <input id="rainB" type="number" min="10" max="2000" placeholder="自定义24h雨量(mm)" aria-label="B 屏自定义 24h 雨量(毫米)" />
+        <button type="button" class="go" id="goB">模拟</button>
       </div>
       <div class="lvbar" id="lvB">--</div>
       <canvas id="cvB" width="620" height="560"></canvas>
@@ -80,19 +98,29 @@
     <div style="margin:8px 0 12px;display:flex;align-items:center;gap:10px;font-size:13px;color:#cfe6ff">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
         <input type="checkbox" id="defendedChk" />
-        🏗 排涝/海绵化工程情景(径流系数 0.50 → 0.42, 参考 Fathom defended/undefended 双系列)
+        <i data-ico="sliders"></i> 排涝/海绵化工程情景(径流系数 0.50 → 0.42, 参考 Fathom defended/undefended 双系列)
       </label>
-      <span style="color:#6b8299;font-size:12px">勾选后两侧按工程情景重算, Δ 即为工程效益</span>
+      <span style="color:var(--text-3);font-size:12px">勾选后两侧按工程情景重算, Δ 即为工程效益</span>
     </div>
     <table>
       <thead><tr><th>指标</th><th>A 屏</th><th>B 屏</th><th>差值</th></tr></thead>
-      <tbody id="diffBody"><tr><td colspan="4" style="color:#6b8299">选择两侧情景后自动对比</td></tr></tbody>
+      <tbody id="diffBody"><tr><td colspan="4" style="color:var(--text-3)">选择两侧情景后自动对比</td></tr></tbody>
     </table>
+    <div class="diffwrap">
+      <canvas id="cvDiff" width="1240" height="560" role="img" aria-label="A、B 两屏淹没范围差异图: 橙色为仅 A 屏淹没, 绿色为仅 B 屏淹没, 蓝色为两屏均淹没"></canvas>
+      <div class="dlegend">
+        <b>淹没范围差异</b>
+        <span><i style="background:rgba(255,152,0,0.85)"></i>仅 A 屏淹没 <b id="diffA">--</b></span>
+        <span><i style="background:rgba(105,240,174,0.85)"></i>仅 B 屏淹没 <b id="diffB">--</b></span>
+        <span><i style="background:rgba(33,150,243,0.78)"></i>两屏均淹没</span>
+        <span style="color:var(--text-3)">两屏按同一研究区范围对齐后逐像素比较; 面积为图上估算值。</span>
+      </div>
+    </div>
   </div>
   <div class="note">说明: 左右屏可任选重现期情景或输入自定义 24h 雨量(浴缸法实时反演, C=0.5 与重现期口径一致)。
   淹没范围图: 蓝色为陆地淹没斑块(已排除珠江河道), 虚线为 3×3 分区。预警等级按城区淹没面积阈值(0.6/1.0/1.3/1.6 km² → 蓝/黄/橙/红)自动分级。
   典型用法: A=100年现状 vs B=海绵城市改造(自定义雨量+C 同值) 或 A=50年 vs B=100年(设防标准提升论证)。</div>
-  <script src="frontend/assets/common.js"></script>
+  <script src="/frontend/assets/common.js"></script>
   <script>
     var B = FLOOD.CFG.bounds;           // 研究区(公共定义 frontend/assets/common.js)
     var TS = [2, 5, 10, 50, 100];
@@ -100,15 +128,37 @@
     var WARN_STYLE = FLOOD.WARN_STYLE;
     function lvByArea(a) { return FLOOD.warnLevelByArea(a); }
 
-    function drawMap(cv, fc) {
-      var g = cv.getContext('2d');
-      var W = cv.width, H = cv.height;
-      g.fillStyle = '#10263e'; g.fillRect(0, 0, W, H);
-      var pad = 14;
+    // 画布与研究区经纬度的对应关系(两屏与差异图共用同一套, 才能逐像素比较)
+    function frame(cv) {
+      var pad = 14, W = cv.width, H = cv.height;
       var sx = (W - pad * 2) / (B.east - B.west), sy = (H - pad * 2) / (B.north - B.south);
-      function X(lon) { return pad + (lon - B.west) * sx; }
-      function Y(lat) { return H - pad - (lat - B.south) * sy; }
-      // 分区虚线
+      return {
+        W: W, H: H, pad: pad, sx: sx, sy: sy,
+        X: function (lon) { return pad + (lon - B.west) * sx; },
+        Y: function (lat) { return H - pad - (lat - B.south) * sy; },
+        // 每个像素覆盖的面积(km²): 差异图用它把像素数换算成面积
+        kmPerPx: ((B.east - B.west) / (W - pad * 2) * 111.32 * Math.cos(23.11 * Math.PI / 180)) *
+                 ((B.north - B.south) / (H - pad * 2) * 110.57)
+      };
+    }
+    function paintFeatures(g, f, fc, fill, stroke) {
+      g.fillStyle = fill;
+      if (stroke) { g.strokeStyle = stroke; g.lineWidth = 0.6; }
+      (fc.features || []).forEach(function (ft) {
+        if (!ft.geometry || !ft.geometry.coordinates || !ft.geometry.coordinates[0]) return;
+        var ring = ft.geometry.coordinates[0];
+        g.beginPath();
+        ring.forEach(function (p, idx) {
+          var x = f.X(p[0]), y = f.Y(p[1]);
+          if (idx === 0) g.moveTo(x, y); else g.lineTo(x, y);
+        });
+        g.closePath(); g.fill();
+        if (stroke) g.stroke();
+      });
+    }
+    // 3×3 分区虚线 + 研究区边框 + 比例尺
+    function drawChrome(g, f) {
+      var X = f.X, Y = f.Y, sx0 = f.pad + 8, sy0 = f.H - 14, len = 0.01 * f.sx;
       g.strokeStyle = 'rgba(129,199,132,0.35)'; g.setLineDash([5, 5]); g.lineWidth = 1;
       for (var i = 1; i < 3; i++) {
         g.beginPath(); g.moveTo(X(B.west + (B.east - B.west) * i / 3), Y(B.north));
@@ -117,29 +167,44 @@
         g.lineTo(X(B.east), Y(B.south + (B.north - B.south) * i / 3)); g.stroke();
       }
       g.setLineDash([]);
-      // 研究区边框
       g.strokeStyle = 'rgba(207,230,255,0.6)'; g.lineWidth = 1.5;
-      g.strokeRect(X(B.west), Y(B.north), (B.east - B.west) * sx, (B.north - B.south) * sy);
-      // 淹没斑块
-      g.fillStyle = 'rgba(33,150,243,0.78)';
-      g.strokeStyle = 'rgba(227,242,253,0.85)';
-      g.lineWidth = 0.6;
-      (fc.features || []).forEach(function(f) {
-        if (!f.geometry || !f.geometry.coordinates || !f.geometry.coordinates[0]) return;
-        var ring = f.geometry.coordinates[0];
-        g.beginPath();
-        ring.forEach(function(p, idx) {
-          var x = X(p[0]), y = Y(p[1]);
-          if (idx === 0) g.moveTo(x, y); else g.lineTo(x, y);
-        });
-        g.closePath(); g.fill(); g.stroke();
-      });
-      // 比例尺(约1km)
+      g.strokeRect(X(B.west), Y(B.north), (B.east - B.west) * f.sx, (B.north - B.south) * f.sy);
       g.strokeStyle = '#eceff1'; g.lineWidth = 3;
-      var sx0 = pad + 8, sy0 = H - 14, len = 0.01 * sx;
       g.beginPath(); g.moveTo(sx0, sy0); g.lineTo(sx0 + len, sy0); g.stroke();
-      g.fillStyle = '#eceff1'; g.font = '11px Microsoft YaHei';
+      g.fillStyle = '#eceff1'; g.font = '12px "Microsoft YaHei", sans-serif';
       g.fillText('约1km', sx0 + len / 2 - 14, sy0 - 6);
+    }
+    function drawMap(cv, fc) {
+      var g = cv.getContext('2d'), f = frame(cv);
+      g.fillStyle = '#10263e'; g.fillRect(0, 0, f.W, f.H);
+      paintFeatures(g, f, fc, 'rgba(33,150,243,0.78)', 'rgba(227,242,253,0.85)');
+      drawChrome(g, f);
+    }
+
+    // 差异图: 两屏按同一研究区范围对齐后逐像素比较。只看两幅蓝点图时, A/B 两屏肉眼几乎分不出差别。
+    function maskData(fc, f) {
+      var cv = document.createElement('canvas'); cv.width = f.W; cv.height = f.H;
+      var m = cv.getContext('2d', { willReadFrequently: true });
+      paintFeatures(m, f, fc || { features: [] }, '#fff', null);
+      return m.getImageData(0, 0, f.W, f.H).data;
+    }
+    function drawDiff() {
+      var a = state.A, b = state.B, cv = document.getElementById('cvDiff');
+      if (!a || !b || !cv) return;
+      var f = frame(cv), g = cv.getContext('2d', { willReadFrequently: true });
+      var da = maskData(a.extent, f), db = maskData(b.extent, f);
+      var img = g.createImageData(f.W, f.H), d = img.data, onlyA = 0, onlyB = 0;
+      for (var i = 0; i < d.length; i += 4) {
+        var fa = da[i + 3] > 0, fb = db[i + 3] > 0;
+        if (fa && fb) { d[i] = 33; d[i + 1] = 150; d[i + 2] = 243; d[i + 3] = 217; }          // 两屏均淹没: 蓝
+        else if (fa) { d[i] = 255; d[i + 1] = 152; d[i + 2] = 0; d[i + 3] = 224; onlyA++; }   // 仅 A: 橙
+        else if (fb) { d[i] = 105; d[i + 1] = 240; d[i + 2] = 174; d[i + 3] = 224; onlyB++; }  // 仅 B: 绿
+        else { d[i] = 16; d[i + 1] = 38; d[i + 2] = 62; d[i + 3] = 255; }
+      }
+      g.putImageData(img, 0, 0);
+      drawChrome(g, f);
+      document.getElementById('diffA').textContent = '约 ' + (onlyA * f.kmPerPx).toFixed(3) + ' km²';
+      document.getElementById('diffB').textContent = '约 ' + (onlyB * f.kmPerPx).toFixed(3) + ' km²';
     }
 
     function statsRows(d) {
@@ -195,6 +260,7 @@
       diffRow('受影响人口 (人)', ia.affected_population || 0, ib.affected_population || 0, '人', 0, true);
       diffRow('直接损失 (万元)', ia.estimated_loss_wan || 0, ib.estimated_loss_wan || 0, '万元', 0, true);
       document.getElementById('diffBody').innerHTML = rows.join('');
+      drawDiff();
     }
 
     // 同一侧连续点击时, 先发后到的旧响应不得覆盖最新选择: 每次请求带序号, 过期响应直接丢弃
@@ -221,12 +287,12 @@
         render(side, d);
       }).catch(function(e) {
         if (isStale(side, seq)) return;
-        alert('加载失败: ' + ((e && e.message) || e));
+        FLOOD.toast('加载失败: ' + ((e && e.message) || e), 'error');
       });
     }
 
     function loadCustom(side, rain) {
-      if (!(rain >= 10 && rain <= 2000)) { alert('请输入 10–2000mm'); return; }
+      if (!(rain >= 10 && rain <= 2000)) { FLOOD.toast('请输入 10–2000mm 的 24h 雨量', 'info'); return; }
       var c = defendedC();
       var seq = beginLoad(side);
       state[side + '_last'] = { type: 'rain', rain: rain };
@@ -237,7 +303,7 @@
         render(side, d);
       }).catch(function(e) {
         if (isStale(side, seq)) return;
-        alert('模拟失败: ' + ((e && e.message) || e));
+        FLOOD.toast('模拟失败: ' + ((e && e.message) || e), 'error');
       });
     }
 
@@ -258,14 +324,15 @@
     [ 'A', 'B'].forEach(function(side) {
       var box = document.getElementById('btns' + side);
       TS.forEach(function(T) {
-        var b = document.createElement('div');
+        var b = document.createElement('button');
+        b.type = 'button';
         b.className = 'btn'; b.dataset.t = T; b.textContent = T + '年';
         b.onclick = function() { loadScenario(side, T); };
         box.appendChild(b);
       });
-      document.getElementById('go' + side).onclick = function() {
-        loadCustom(side, parseFloat(document.getElementById('rain' + side).value));
-      };
+      var run = function () { loadCustom(side, parseFloat(document.getElementById('rain' + side).value)); };
+      document.getElementById('go' + side).addEventListener('click', run);
+      document.getElementById('rain' + side).addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); run(); } });
     });
 
     loadScenario('A', 100);

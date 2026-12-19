@@ -3,23 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GeoScene 2D 专题分析 · 淹没范围托管要素服务</title>
-  <link rel="stylesheet" href="https://js.geoscene.cn/4.26/geoscene/themes/light/main.css" />
+  <link rel="icon" type="image/svg+xml" href="/frontend/assets/favicon.svg" />
+  <link rel="stylesheet" href="/frontend/assets/common.css" />
+  <title>GeoScene 2D 专题分析 · 淹没范围托管要素服务 · 洪涝可视化（vibe）</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body, #viewDiv { width: 100%; height: 100%; overflow: hidden; font-family: 'Microsoft YaHei', sans-serif; }
+    html, body, #viewDiv { width: 100%; height: 100%; overflow: hidden; font-family: var(--font); }
+    #viewDiv { background: #0d192f; }   /* 地图引擎到达前先给出深色底, 不再闪一屏白 */
+    .map-hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1;
+      color: #a9c3dc; background: rgba(13,25,43,0.9); border: 1px solid rgba(79,195,247,0.35); border-radius: 10px; padding: 14px 20px; font-size: 14px; max-width: 80vw; text-align: center; }
+    #panel h1 .ico { width: 1.1em; height: 1.1em; }
+    .badge .ico { width: 0.95em; height: 0.95em; }
+    @media (max-width: 860px) { #hint { display: none; } }
     #panel { position: absolute; top: 16px; right: 16px; width: 330px; max-height: calc(100% - 32px); overflow-y: auto;
       background: rgba(13,25,43,0.94); color: #e6f1ff; border: 1px solid rgba(79,195,247,0.35);
       border-radius: 12px; padding: 16px; z-index: 99; box-shadow: 0 8px 32px rgba(0,0,0,0.45); }
     #panel h1 { font-size: 16px; color: #4fc3f7; margin-bottom: 4px; }
-    #panel .sub { font-size: 11px; color: #9fb3cc; margin-bottom: 12px; line-height: 1.5; }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; margin-bottom: 10px; }
+    #panel .sub { font-size: 12px; color: #9fb3cc; margin-bottom: 12px; line-height: 1.5; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; margin-bottom: 10px; }
     .badge.ok { background: rgba(76,175,80,0.2); color: #69f0ae; border: 1px solid rgba(76,175,80,0.5); }
     .badge.off { background: rgba(255,152,0,0.15); color: #ffb74d; border: 1px solid rgba(255,152,0,0.4); }
     .btns { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
     .b { flex: 1 1 14%; padding: 6px 2px; border: 1px solid rgba(79,195,247,0.4); background: rgba(79,195,247,0.08);
-      color: #cfe6ff; border-radius: 7px; cursor: pointer; font-size: 12px; text-align: center; }
-    .b.active { background: #0288d1; color: #fff; }
+      color: #cfe6ff; border-radius: 7px; cursor: pointer; font-size: 12px; line-height: inherit; text-align: center; }
+    .b:hover { background: rgba(79,195,247,0.2); }
+    .b.active { background: var(--primary); color: #fff; }
     .kpi { display: flex; justify-content: space-between; font-size: 12px; padding: 4px 0;
       border-bottom: 1px dashed rgba(255,255,255,0.08); }
     .kpi:last-child { border-bottom: none; }
@@ -27,7 +35,7 @@
     .card { background: rgba(255,255,255,0.04); border-radius: 8px; padding: 10px; margin-bottom: 12px; }
     .card h2 { font-size: 13px; color: #a9c6e2; font-weight: 600; margin-bottom: 4px; }
     #zoneChart { width: 100%; height: 240px; }
-    .note { font-size: 10px; color: #6b8299; line-height: 1.5; }
+    .note { font-size: 12px; color: var(--text-3); line-height: 1.5; }
     .lnk { margin-top: 10px; font-size: 12px; }
     .lnk a { color: #4fc3f7; text-decoration: none; }
     #hint { position: absolute; bottom: 16px; left: 16px; z-index: 99; font-size: 12px; color: #07364f;
@@ -35,11 +43,13 @@
   </style>
 </head>
 <body>
-  <div id="viewDiv"></div>
-  <div id="panel">
-    <h1>GeoScene 2D 专题分析</h1>
+  <div id="viewDiv" class="map-host"></div>
+  <div id="mapHint" class="map-hint" hidden></div>
+  <div id="panel" class="map-panel">
+    <button type="button" class="sheet-toggle" aria-expanded="true" aria-controls="panel"><span class="sheet-toggle-text">收起</span> 重现期与统计</button>
+    <h1><i data-ico="map"></i> GeoScene 2D 专题分析</h1>
     <div class="sub">淹没范围发布为 GeoScene Online 托管要素服务, 本页通过 GeoScene API for JavaScript
-      直接消费该服务(查询/过滤/渲染), 体现基于 GeoScene 平台的 Web GIS 开发模式。</div>
+      直接消费该服务(查询/过滤/渲染), 体现基于 GeoScene 平台的 Web GIS 开发模式; 未配置托管服务时显示服务层的本地淹没数据。</div>
     <div id="geoBadge" class="badge off">正在连接 GeoScene 服务...</div>
     <div class="card">
       <h2>重现期过滤(definitionExpression)</h2>
@@ -55,30 +65,32 @@
     </div>
     <div class="note">要素服务: .env 中 GEOSCENE_EXTENT_URL 指向的 GeoScene Online FeatureServer(图层0,
       字段 return_yr=2/5/10/50/100)。2D 渲染与查询由 GeoScene API 完成, 统计图由本工程服务层 API 提供。</div>
-    <div class="lnk"><a href="index.html">← 返回三维场景</a> &nbsp; <a href="dashboard.html">数据大屏</a></div>
+    <div class="lnk"><a href="index.html">← 返回三维场景</a> &nbsp; <a href="dashboard.html">数据大屏</a> &nbsp; <a href="welcome.html">首页</a></div>
   </div>
   <div id="hint">GeoScene API for JavaScript 4.26 · 拖动/滚轮缩放, 点击斑块查看属性</div>
 
-  <script src="frontend/assets/common.js"></script>
+  <script src="/frontend/assets/common.js"></script>
   <script src="/frontend/assets/echarts.min.js"></script>
-  <script src="https://js.geoscene.cn/4.26/init.js"></script>
   <script>
     var TLIST = ['2', '5', '10', '50', '100'];
     var curT = '100';
-    var featureLayer = null;
+    var featureLayer = null, zoneChart = null;
     var COLORS = { '2': '#90caf9', '5': '#64b5f6', '10': '#42a5f5', '50': '#1e88e5', '100': '#0d47a1' };
 
     // ---- 重现期过滤按钮 ----
     (function() {
       var box = document.getElementById('tBtns');
       ['全部'].concat(TLIST).forEach(function(t) {
-        var b = document.createElement('div');
+        var b = document.createElement('button');
+        b.type = 'button';
         b.className = 'b' + (t === '100' ? ' active' : '');
+        b.setAttribute('aria-pressed', t === '100' ? 'true' : 'false');
         b.textContent = t === '全部' ? '全部' : t + '年';
         b.dataset.t = t;
         b.onclick = function() {
-          document.querySelectorAll('#tBtns .b').forEach(function(x) { x.classList.remove('active'); });
+          document.querySelectorAll('#tBtns .b').forEach(function(x) { x.classList.remove('active'); x.setAttribute('aria-pressed', 'false'); });
           b.classList.add('active');
+          b.setAttribute('aria-pressed', 'true');
           curT = t;
           applyFilter();
           loadZoneChart();
@@ -88,11 +100,6 @@
       });
     })();
 
-    function applyFilter() {
-      if (!featureLayer) return;
-      featureLayer.definitionExpression = (curT === '全部') ? '1=1' : 'return_yr = ' + curT;
-    }
-
     function fillSymbol(hex, a) {
       var n = parseInt(hex.slice(1), 16);
       return { type: 'simple-fill', color: [(n >> 16) & 255, (n >> 8) & 255, n & 255, a],
@@ -100,16 +107,16 @@
     }
 
     function loadZoneChart() {
-      fetch('/api/zone_flood?return_period=' + (curT === '全部' ? 100 : curT))
-        .then(function(r) { return r.json(); }).then(function(d) {
-          var c = echarts.init(document.getElementById('zoneChart'));
+      FLOOD.getJSON('/api/zone_flood?return_period=' + (curT === '全部' ? 100 : curT)).then(function(d) {
+          // 复用同一个实例: 原先每切一次重现期就新建一个 ECharts 实例
+          var c = zoneChart || (zoneChart = echarts.init(document.getElementById('zoneChart')));
           var labels = d.zones.map(function(_, i) { return '区' + (i + 1); });
           document.getElementById('zoneTitle').textContent =
             '分区淹没程度 · ' + (curT === '全部' ? 100 : curT) + '年一遇(仅陆地)';
           c.setOption({
             tooltip: { trigger: 'axis' },
             grid: { left: 34, right: 10, top: 18, bottom: 22 },
-            xAxis: { type: 'category', data: labels, axisLabel: { color: '#7f9bb8', fontSize: 10 },
+            xAxis: { type: 'category', data: labels, axisLabel: { color: '#7f9bb8', fontSize: 12 },
                      axisLine: { lineStyle: { color: '#2c4257' } } },
             yAxis: { type: 'value', name: '%', nameTextStyle: { color: '#7f9bb8' },
                      axisLabel: { color: '#7f9bb8' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } } },
@@ -134,58 +141,119 @@
 
     loadZoneChart();
     loadKpi();
-    window.addEventListener('resize', function() { echarts.init(document.getElementById('zoneChart')).resize(); });
+    window.addEventListener('resize', function() { if (zoneChart) zoneChart.resize(); });
 
     // ---- GeoScene 地图(平台服务消费) ----
-    if (typeof require === 'undefined') {
-      // CDN 加载失败(网络受限): 静态区与统计图仍可用, 地图给出明确提示
-      document.getElementById('geoBadge').className = 'badge off';
-      document.getElementById('geoBadge').textContent = '⚠ GeoScene API CDN(js.geoscene.cn)加载失败 — 检查网络后刷新, 地图不可用但统计图正常';
-    } else {
-      require(['geoscene/Map', 'geoscene/views/MapView', 'geoscene/layers/FeatureLayer', 'geoscene/widgets/Legend'],
-        function(Map, MapView, FeatureLayer, Legend) {
-          FLOOD.getJSON('/api/geoscene').then(function(g) {
-            var map = new Map();            // 先不设底图, 避免个别底图名不可用导致整个视图失败
-            var view = new MapView({
-              container: 'viewDiv', map: map,
-              center: [113.32, 23.11], zoom: 14
+    var map = null, view = null, featureLayer = null, localLayer = null, g = {};
+    function say(kind, icon, text) {
+      var b = document.getElementById('geoBadge');
+      b.className = 'badge ' + kind;
+      b.innerHTML = FLOOD.icon(icon) + ' ' + text;
+    }
+    function mapHint(text) {
+      var el = document.getElementById('mapHint');
+      if (text) { el.textContent = text; el.hidden = false; } else { el.hidden = true; }
+    }
+    // 地图引擎按需加载: 原先 init.js 以同步 <script> 放在页面里, CDN 慢时整页跟着空白(实测首屏 6.5s)。
+    // 现在面板与统计图先出来, 引擎到了再建图; 15s 没到或加载失败时给出明确提示。
+    var GEO_CDN = 'https://js.geoscene.cn/4.26/';
+    function loadGeoscene(onReady, onFail) {
+      var css = document.createElement('link');
+      css.rel = 'stylesheet'; css.href = GEO_CDN + 'geoscene/themes/dark/main.css';   // 深色控件, 与页面侧栏一致
+      document.head.appendChild(css);
+      var s = document.createElement('script');
+      var timer = setTimeout(function () { s.onload = s.onerror = null; s.remove(); onFail('地图引擎加载超时(15 秒), 请检查网络后刷新'); }, 15000);
+      s.onload = function () { clearTimeout(timer); onReady(); };
+      s.onerror = function () { clearTimeout(timer); onFail('地图引擎脚本加载失败, 请检查网络后刷新'); };
+      s.src = GEO_CDN + 'init.js';
+      document.head.appendChild(s);
+    }
+    function applyFilter() {
+      if (featureLayer) featureLayer.definitionExpression = (curT === '全部') ? '1=1' : 'return_yr = ' + curT;
+      if (localLayer) showLocal(false);
+    }
+    // 未配置托管服务时, 用服务层的淹没范围 GeoJSON 在客户端出图, 页面不再是一张白图
+    function showLocal(zoomTo) {
+      var Ts = curT === '全部' ? TLIST : [curT];
+      Promise.all(Ts.map(function (t) {
+        return FLOOD.getJSON('/api/flood_extent?return_period=' + t)
+          .then(function (fc) { return { t: t, fc: fc }; })
+          .catch(function () { return null; });
+      })).then(function (list) {
+        if (!localLayer) return;
+        localLayer.removeAll();
+        var ext = [Infinity, Infinity, -Infinity, -Infinity];
+        list.forEach(function (item) {
+          if (!item || !item.fc || !item.fc.features) return;
+          var sym = fillSymbol(COLORS[item.t], 0.45);
+          item.fc.features.forEach(function (f) {
+            var ring = f.geometry && f.geometry.coordinates && f.geometry.coordinates[0];
+            if (!ring) return;
+            ring.forEach(function (p) {
+              ext[0] = Math.min(ext[0], p[0]); ext[1] = Math.min(ext[1], p[1]);
+              ext[2] = Math.max(ext[2], p[0]); ext[3] = Math.max(ext[3], p[1]);
             });
-            try { map.basemap = 'gray'; } catch (e) { /* 底图不可用时白底渲染, 要素仍可见 */ }
-          if (g.enabled && g.extent_url) {
-            document.getElementById('geoBadge').className = 'badge ok';
-            document.getElementById('geoBadge').textContent = '✓ GeoScene Online 托管要素服务已连接';
-            featureLayer = new FeatureLayer({
-              url: g.extent_url,
-              outFields: ['return_yr'],
-              renderer: {
-                type: 'unique-value', field: 'return_yr',
-                uniqueValueInfos: TLIST.map(function(t) {
-                  return { value: t, symbol: fillSymbol(COLORS[t], 0.45) };
-                })
-              },
-              popupTemplate: {
-                title: '洪涝淹没斑块',
-                content: '重现期: <b>{return_yr}</b> 年一遇(24h P-III 设计暴雨 · 浴缸法反演)'
-              }
-            });
-            map.add(featureLayer);
-            applyFilter();
-            view.when(function() {
-              new Legend({ view: view, container: document.createElement('div') });
-              // 将图层范围设为初始视野
-              featureLayer.queryExtent().then(function(r) {
-                if (r && r.extent) view.goTo(r.extent.expand(1.4));
-              }).catch(function() {});
-            });
-          } else {
-            document.getElementById('geoBadge').className = 'badge off';
-            document.getElementById('geoBadge').textContent = '⚠ 未配置 GeoScene 服务 — 在 .env 配置 GEOSCENE_EXTENT_URL 后刷新';
-          }
-        }).catch(function() {
-          document.getElementById('geoBadge').textContent = '⚠ 服务层 API 连接失败';
+            localLayer.add(new g.Graphic({
+              geometry: new g.Polygon({ rings: f.geometry.coordinates, spatialReference: { wkid: 4326 } }),
+              attributes: { return_yr: item.t, W: (f.properties && f.properties.W) || '' },
+              symbol: sym
+            }));
+          });
         });
+        if (zoomTo && ext[0] !== Infinity) {
+          // 范围由数据直接算出(图层的 fullExtent 在要素加完后才异步更新, 立刻取会只对准头几个斑块);
+          // 右侧给侧栏留白(窄屏时地图容器本身已让出底部抽屉的高度, 见 common.css)
+          var narrow = window.innerWidth <= 860;
+          view.goTo(new g.Extent({ xmin: ext[0], ymin: ext[1], xmax: ext[2], ymax: ext[3], spatialReference: { wkid: 4326 } }),
+            { padding: { top: 60, bottom: 60, left: 60, right: narrow ? 60 : 360 } })
+            .catch(function () {});
+        }
+      });
+    }
+
+    function initMap() {
+      require(['geoscene/Map', 'geoscene/views/MapView', 'geoscene/layers/FeatureLayer', 'geoscene/layers/GraphicsLayer',
+               'geoscene/geometry/Polygon', 'geoscene/geometry/Extent', 'geoscene/Graphic'],
+        function (Map, MapView, FeatureLayer, GraphicsLayer, Polygon, Extent, Graphic) {
+          g.Polygon = Polygon; g.Extent = Extent; g.Graphic = Graphic;
+          FLOOD.getJSON('/api/geoscene').then(function (cfg) {
+            map = new Map();
+            view = new MapView({ container: 'viewDiv', map: map, center: [113.32, 23.11], zoom: 14 });
+            // 底图 id 必须是库认可的规范名(geoscene-community / geoscene-gray / geoscene-blue / geoscene-warm /
+            // tianditu-topology / tianditu-image / tianditu-vector): 旧值 'gray' 不存在, 库只告警并留下一张白图
+            try { map.basemap = 'tianditu-image'; } catch (e) { /* 底图不可用时深色底渲染, 要素仍可见 */ }
+            mapHint('');
+            if (cfg.enabled && cfg.extent_url) {
+              say('ok', 'check', 'GeoScene Online 托管要素服务已连接');
+              featureLayer = new FeatureLayer({
+                url: cfg.extent_url, outFields: ['return_yr'],
+                renderer: { type: 'unique-value', field: 'return_yr',
+                  uniqueValueInfos: TLIST.map(function (t) { return { value: t, symbol: fillSymbol(COLORS[t], 0.45) }; }) },
+                popupTemplate: { title: '洪涝淹没斑块', content: '重现期: <b>{return_yr}</b> 年一遇(24h P-III 设计暴雨 · 浴缸法反演)' }
+              });
+              map.add(featureLayer);
+              applyFilter();
+              view.when(function () {
+                featureLayer.queryExtent().then(function (r) {
+                  if (r && r.extent) view.goTo(r.extent.expand(1.4));
+                }).catch(function () {});
+              });
+            } else {
+              say('off', 'alert', '未配置 GeoScene 托管服务 — 当前显示本地淹没数据(来自服务层 GeoJSON)');
+              localLayer = new GraphicsLayer({ title: '淹没范围(本地数据)',
+                popupTemplate: { title: '洪涝淹没斑块(本地数据)', content: '斑块水位 <b>{W}</b> m · 重现期 <b>{return_yr}</b> 年一遇' } });
+              map.add(localLayer);
+              showLocal(true);
+            }
+          }).catch(function () { say('off', 'alert', '服务层 API 连接失败'); });
         });
-      }
+    }
+    mapHint('二维地图引擎加载中...');
+    loadGeoscene(initMap, function (msg) {
+      mapHint(msg + '。右侧的统计图不受影响。');
+      say('off', 'alert', 'GeoScene 地图不可用 — ' + msg + '; 统计图正常');
+    });
+
   </script>
 </body>
 </html>

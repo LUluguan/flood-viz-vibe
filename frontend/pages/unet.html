@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>UNet 水体提取 · 深度学习集成</title>
+  <link rel="icon" type="image/svg+xml" href="/frontend/assets/favicon.svg" />
+  <link rel="stylesheet" href="/frontend/assets/common.css" />
+  <title>UNet 水体提取 · 深度学习集成 · 洪涝可视化（vibe）</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { background: #07111f; color: #d7e6f5; font-family: 'Microsoft YaHei', sans-serif; }
@@ -22,11 +24,20 @@
     .flow .arrow { color: #ffb74d; margin: 0 8px; }
 
     .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    /* 样本卡由脚本生成: 先按已知卡片尺寸(231px)占位, 否则首屏先画出空网格、脚本执行后才把下方内容顶开(布局偏移 0.32) */
+    #grid { min-height: 480px; }
+    @media (max-width: 980px) { .grid { grid-template-columns: repeat(2, 1fr); } #grid { min-height: 729px; } }
+    @media (max-width: 680px) {
+      .grid { grid-template-columns: 1fr; }
+      #grid { min-height: 1476px; }
+      header .back { position: static; display: block; margin-bottom: 6px; }
+      header h1 { font-size: 21px; letter-spacing: 1px; }
+    }
     .card { background: rgba(13,25,43,0.85); border: 1px solid rgba(79,195,247,0.22);
       border-radius: 12px; overflow: hidden; }
     .card .imgs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
     .card img { width: 100%; height: 128px; object-fit: cover; display: block; }
-    .card .cap { font-size: 11px; text-align: center; color: #9fb3cc; padding: 2px 0; }
+    .card .cap { font-size: 12px; text-align: center; color: #9fb3cc; padding: 2px 0; }
     .card .meta { padding: 10px 12px; font-size: 13px; border-top: 1px solid rgba(79,195,247,0.15); }
     .card .meta .n { color: #cfe6ff; font-weight: 600; margin-bottom: 4px; }
     .card .meta .iou { color: #4fc3f7; font-weight: 700; font-size: 15px; }
@@ -35,12 +46,13 @@
     .upload { margin-top: 24px; background: rgba(13,25,43,0.85); border: 1px dashed rgba(79,195,247,0.4);
       border-radius: 12px; padding: 20px; text-align: center; }
     .upload h2 { font-size: 16px; color: #a9c6e2; margin-bottom: 12px; }
+    .upload h2 .ico { color: var(--accent); }
     .upload input { color: #cfe6ff; }
-    .upload button { padding: 8px 20px; background: #0288d1; color: #fff; border: none;
+    .upload button { padding: 8px 20px; background: var(--primary); color: #fff; border: none;
       border-radius: 6px; cursor: pointer; font-size: 14px; }
     #upResult { margin-top: 14px; }
     #upResult img { max-width: 320px; border-radius: 8px; border: 1px solid rgba(79,195,247,0.4); }
-    .note { color: #5f7893; font-size: 11px; text-align: center; margin-top: 20px; line-height: 1.6; }
+    .note { color: var(--text-3); font-size: 12px; text-align: center; margin-top: 20px; line-height: 1.6; }
   </style>
 </head>
 <body>
@@ -58,15 +70,16 @@
 
     <div class="grid" id="grid"></div>
 
-    <div class="upload" id="evalCard" style="display:none">
-      <h2>📊 模型精度卡(常驻)</h2>
-      <div id="evalBody" style="font-size:13px;line-height:2.0;color:#b9cbe0"></div>
+    <div class="upload" id="evalCard">
+      <h2><i data-ico="chart"></i> 模型精度卡(常驻)</h2>
+      <!-- 精度卡始终占位: 原先加载完成后才显示, 把下方内容整体顶开(实测布局偏移 0.33) -->
+      <div id="evalBody" style="font-size:13px;line-height:2.0;color:#b9cbe0;min-height:118px">正在加载模型精度...</div>
     </div>
 
     <div class="upload">
       <h2>在线推理 · 上传 5 波段 GeoTIFF(可选)</h2>
-      <input type="file" id="f" accept=".tif,.tiff" />
-      <button onclick="doPredict()">识别水体</button>
+      <input type="file" id="f" accept=".tif,.tiff" aria-label="选择 5 波段 GeoTIFF 文件" />
+      <button type="button" id="predictBtn">识别水体</button>
       <div id="upResult"></div>
     </div>
 
@@ -76,8 +89,8 @@
     </div>
   </div>
 
-  <script src="frontend/assets/common.js"></script>
-  <script src="frontend/assets/data/unet_samples.js"></script>
+  <script src="/frontend/assets/common.js"></script>
+  <script src="/frontend/assets/data/unet_samples.js"></script>
   <script>
     var grid = document.getElementById('grid');
     UNET_SAMPLES.forEach(function(s) {
@@ -85,12 +98,12 @@
       d.className = 'card';
       d.innerHTML =
         '<div class="imgs">' +
-          '<div><img src="unet_out/samples/' + s.name + '_img.png"><div class="cap">原图</div></div>' +
-          '<div><img src="unet_out/samples/' + s.name + '_pred.png"><div class="cap" style="color:#4fc3f7">UNet 预测</div></div>' +
-          '<div><img src="unet_out/samples/' + s.name + '_gt.png"><div class="cap" style="color:#69f0ae">真值</div></div>' +
+          '<div><img src="/unet_out/samples/' + s.name + '_img.png" alt="' + FLOOD.esc(s.name) + ' 原图" width="128" height="128" loading="lazy" decoding="async"><div class="cap">原图</div></div>' +
+          '<div><img src="/unet_out/samples/' + s.name + '_pred.png" alt="' + FLOOD.esc(s.name) + ' UNet 预测" width="128" height="128" loading="lazy" decoding="async"><div class="cap" style="color:#4fc3f7">UNet 预测</div></div>' +
+          '<div><img src="/unet_out/samples/' + s.name + '_gt.png" alt="' + FLOOD.esc(s.name) + ' 人工标注真值" width="128" height="128" loading="lazy" decoding="async"><div class="cap" style="color:#69f0ae">真值</div></div>' +
         '</div>' +
         '<div class="meta">' +
-          '<div class="n">' + s.name + '</div>' +
+          '<div class="n" title="' + FLOOD.esc(s.name) + '">' + FLOOD.esc(s.name.replace(/_/g, ' ')) + '</div>' +
           '<div class="iou">IoU = ' + s.iou + '</div>' +
           '<div class="d">水体占比 真值 ' + (s.water_frac * 100).toFixed(1) + '% · 预测 ' + (s.pred_frac * 100).toFixed(1) + '%</div>' +
         '</div>';
@@ -98,22 +111,23 @@
     });
 
     // 模型精度卡(参考 Google Flood Hub 公开方法论: 指标常驻可查)
-    FLOOD.getJSON('unet_out/eval_metrics.json').then(function(m) {
-      if (!m || !m.macro) return;
+    FLOOD.getJSON('/unet_out/eval_metrics.json').then(function(m) {
+      if (!m || !m.macro) throw new Error('指标文件格式不符');
       var c = m.confusion || {};
-      document.getElementById('evalCard').style.display = 'block';
       document.getElementById('evalBody').innerHTML =
         '<b style="color:#4fc3f7">' + (m.dataset || '') + '</b> · 生成于 ' + (m.generated_at || '--') + '<br/>' +
         '宏平均 <b style="color:#4fc3f7">IoU(Jaccard) ' + m.macro.iou + '</b> · <b style="color:#4fc3f7">F1(Dice) ' + m.macro.f1 + '</b>' +
         ' · Precision ' + m.macro.precision + ' · Recall ' + m.macro.recall + '<br/>' +
         '混淆统计: TP ' + (c.tp || 0) + ' · FP ' + (c.fp || 0) + ' · FN ' + (c.fn || 0) + ' · TN ' + (c.tn || 0) +
-        ' <span style="color:#6b8299">(像元数合计; FP 多为阴影/云区误提, 与 scene 级验证结论一致)</span>'
+        ' <span style="color:var(--text-3)">(像元数合计; FP 多为阴影/云区误提, 与 scene 级验证结论一致)</span>'
         + (m.by_region ? '<br/>分区域 IoU: ' + Object.keys(m.by_region).map(function(k){ return k + ' ' + m.by_region[k]; }).join(' · ') : '');
-    }).catch(function() {});
+    }).catch(function() {
+      document.getElementById('evalBody').textContent = '模型精度指标暂不可用(缺少 unet_out/eval_metrics.json)。';
+    });
 
     function doPredict() {
       var f = document.getElementById('f').files[0];
-      if (!f) { alert('请先选择 5 波段 GeoTIFF 文件'); return; }
+      if (!f) { FLOOD.toast('请先选择 5 波段 GeoTIFF 文件', 'info'); return; }
       var r = document.getElementById('upResult');
       var problem = FLOOD.geoTiffProblem(f);
       if (problem) { r.innerHTML = '<span style="color:#ff6b6b">' + problem + '</span>'; return; }
@@ -125,12 +139,13 @@
         return resp.blob();
       }).then(function(blob) {
         var url = URL.createObjectURL(blob);
-        r.innerHTML = '<img src="' + url + '"><div style="color:#7f9bb8;font-size:12px;margin-top:6px">水体掩膜(白=水体)</div>';
+        r.innerHTML = '<img src="' + url + '" alt="水体掩膜预测结果(白色为水体)"><div style="color:#7f9bb8;font-size:12px;margin-top:6px">水体掩膜(白=水体)</div>';
       }).catch(function(e) {
         // 错误文案可能来自服务端/浏览器(含响应片段), 进 innerHTML 前转义
         r.innerHTML = '<span style="color:#ff6b6b">失败: ' + FLOOD.esc((e && e.message) || e) + '</span>';
       });
     }
+    document.getElementById('predictBtn').addEventListener('click', doPredict);
   </script>
 </body>
 </html>

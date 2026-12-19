@@ -2,20 +2,25 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="/frontend/assets/favicon.svg" />
+  <link rel="stylesheet" href="/frontend/assets/common.css" />
   <title>移动报汛 · 洪涝可视化（vibe）</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root { --text-3: #546e7a; }   /* 浅色主题: 深色主题的 --text-3 在白底上只有 3.1:1 */
     html, body { font-family: 'Microsoft YaHei', sans-serif; background: #f0f4f8; min-height: 100vh; }
     .hd { background: linear-gradient(135deg, #0d2540, #1565c0); color: #fff; padding: 16px 16px 14px; }
     .hd h1 { font-size: 18px; letter-spacing: 1px; }
-    .hd .sub { font-size: 11px; opacity: 0.8; margin-top: 3px; }
+    .hd h1 .ico { color: #fff; width: 1.1em; height: 1.1em; }
+    .hd .sub { font-size: 12px; opacity: 0.8; margin-top: 3px; }
     .wrap { max-width: 520px; margin: 0 auto; padding: 12px 12px 40px; }
     /* 预警卡 */
     .warn { border-radius: 12px; padding: 14px; color: #fff; margin-bottom: 12px;
       display: flex; align-items: center; gap: 12px; box-shadow: 0 3px 12px rgba(0,0,0,0.12); }
-    .warn .lv { font-size: 26px; font-weight: 800; white-space: nowrap; }
-    .warn .tx { font-size: 12px; line-height: 1.6; opacity: 0.95; }
+    /* 预警色上直接压白字对比度不足(橙色上约 3:1): 文字垫一层半透明深色, 四个等级都可读 */
+    .warn .lv { font-size: 26px; font-weight: 800; white-space: nowrap; padding: 4px 10px; border-radius: 10px; background: rgba(0,0,0,0.28); }
+    .warn .tx { flex: 1; min-width: 0; font-size: 12px; line-height: 1.6; padding: 6px 8px; border-radius: 8px; background: rgba(0,0,0,0.28); }
     /* 雨情卡 */
     .rain { background: #fff; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px;
       box-shadow: 0 2px 8px rgba(0,0,0,0.06); font-size: 13px; }
@@ -25,60 +30,68 @@
     .card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px;
       box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
     .card h2 { font-size: 15px; color: #0d47a1; margin-bottom: 10px; }
+    .card h2 .ico { color: #1565c0; }
     .fld { margin-bottom: 10px; }
-    .fld label { display: block; font-size: 12px; color: #78909c; margin-bottom: 4px; }
+    .fld label { display: block; font-size: 12px; font-weight: 600; color: var(--text-3); margin-bottom: 4px; }
+    .fld input.file-in { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }   /* 须压过 .fld input 的 width:100% */
+    .file-btn { display: inline-block; padding: 9px 14px; border: 1px solid #1565c0; border-radius: 8px; background: #e3f2fd; color: #0d47a1; font-size: 14px; cursor: pointer; }
+    .file-in:focus-visible + .file-btn { outline: 2px solid #1565c0; outline-offset: 2px; }
+    .file-name { margin-left: 8px; font-size: 12px; color: var(--text-3); }
     .fld input, .fld select, .fld textarea { width: 100%; padding: 10px 11px; border: 1px solid #cfd8dc;
       border-radius: 8px; font-size: 14px; background: #fafcfe; }
     .fld textarea { resize: vertical; min-height: 60px; }
     .geo { display: flex; gap: 8px; align-items: center; }
     .geo input { flex: 1; }
-    .geo button { flex: 0 0 auto; padding: 10px 13px; border: 1px solid #1565c0; background: #e3f2fd;
+    .geo button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; padding: 10px 13px; border: 1px solid #1565c0; background: #e3f2fd;
       color: #0d47a1; border-radius: 8px; font-size: 13px; cursor: pointer; }
     #imgPrev { max-width: 100%; max-height: 160px; border-radius: 8px; margin-top: 6px; display: none; }
     #submit { width: 100%; padding: 13px; background: #1565c0; color: #fff; border: none;
       border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; letter-spacing: 4px; }
     #submit:disabled { opacity: 0.55; cursor: wait; }
-    #msg { font-size: 12.5px; min-height: 18px; margin-top: 8px; text-align: center; }
+    #subBtn { width: 100%; padding: 11px; background: #1565c0; color: #fff; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; }
+    #subBtn:disabled { opacity: 0.55; cursor: wait; }
+    #msg { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; min-height: 18px; margin-top: 8px; text-align: center; }
     .ok { color: #2e7d32; } .bad { color: #c62828; }
     /* 报汛列表 */
     .rp { border-bottom: 1px dashed #eceff1; padding: 9px 2px; font-size: 13px; }
     .rp:last-child { border-bottom: none; }
     .rp .t { display: flex; justify-content: space-between; color: #37474f; }
-    .rp .d { color: #78909c; font-size: 12px; margin-top: 2px; line-height: 1.5; }
-    .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; color: #fff; }
+    .rp .d { color: var(--text-3); font-size: 12px; margin-top: 2px; line-height: 1.5; }
+    .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; color: #fff; }
     .b0 { background: #ff9800; } .b1 { background: #43a047; } .b2 { background: #1565c0; } .b3 { background: #9e9e9e; }
     .rp img { max-width: 100%; border-radius: 8px; margin-top: 5px; }
     .adm { margin-top: 6px; display: none; gap: 6px; }
     .adm button { padding: 5px 10px; border: 1px solid #90a4ae; background: #fafafa; color: #455a64;
       border-radius: 6px; font-size: 12px; cursor: pointer; }
     .adm button:hover { background: #e3f2fd; }
-    .note { font-size: 11px; color: #90a4ae; line-height: 1.6; margin-top: 8px; }
-    .toplink { text-align: center; padding: 8px; font-size: 12px; }
+    .note { font-size: 12px; color: var(--text-3); line-height: 1.6; margin-top: 8px; }
+    .toplink { text-align: center; padding: 2px 8px 6px; font-size: 12px; }
+    .toplink a { display: inline-block; padding: 8px 4px; }
     .toplink a { color: #1565c0; text-decoration: none; }
   </style>
 </head>
 <body>
   <div class="hd">
-    <h1>📱 移动公众报汛</h1>
+    <h1><i data-ico="phone"></i> 移动公众报汛</h1>
     <div class="sub">珠江新城片区 · 淹没预警查看与积水点随手报 · C2132</div>
   </div>
   <div class="toplink"><a href="welcome.html">← 返回系统首页</a> · <a href="index.html">三维场景</a> · <a href="login.html">管理员登录</a></div>
   <div class="wrap">
     <div class="warn" id="warnCard"><span class="lv" id="warnLv">--</span><span class="tx" id="warnTx">加载预警中...</span></div>
 
-    <div class="rain" id="rainCard">🌧 实时雨情加载中...</div>
+    <div class="rain" id="rainCard">实时雨情加载中...</div>
 
     <div class="card">
-      <h2>🚨 积水点随手报</h2>
+      <h2><i data-ico="bell"></i> 积水点随手报</h2>
       <div class="fld">
-        <label>位置(可自动定位或手动描述)</label>
+        <label for="locText">位置(可自动定位或手动描述)</label>
         <div class="geo">
           <input id="locText" placeholder="如: 花城大道下穿隧道口" />
-          <button id="geoBtn">📍 定位</button>
+          <button id="geoBtn" type="button"><i data-ico="pin"></i> 定位</button>
         </div>
       </div>
       <div class="fld">
-        <label>报汛类型</label>
+        <label for="category">报汛类型</label>
         <select id="category">
           <option>积水</option>
           <option>倒灌</option>
@@ -87,7 +100,7 @@
         </select>
       </div>
       <div class="fld">
-        <label>水深估计</label>
+        <label for="depth">水深估计</label>
         <select id="depth">
           <option>路面积水(&lt;0.1m)</option>
           <option>没过脚踝(约0.2m)</option>
@@ -97,32 +110,33 @@
         </select>
       </div>
       <div class="fld">
-        <label>情况描述(可选)</label>
+        <label for="desc">情况描述(可选)</label>
         <textarea id="desc" placeholder="交通状况、有无人员受困等"></textarea>
       </div>
       <div class="fld">
-        <label>现场照片(可选)</label>
-        <input id="photo" type="file" accept="image/*" />
-        <img id="imgPrev" />
+        <label for="photo">现场照片(可选)</label>
+        <input id="photo" type="file" accept="image/*" class="file-in" />
+        <label for="photo" class="file-btn">选择照片</label><span class="file-name" id="photoName"></span>
+        <img id="imgPrev" alt="待提交的现场照片预览" />
       </div>
-      <button id="submit">提交报汛</button>
+      <button id="submit" type="button">提交报汛</button>
       <div id="msg"></div>
       <div class="note">提交的坐标、位置描述、情况描述和照片供管理员核实；仅已核实/已处理的摘要公开，公开坐标保留 3 位小数，不公开描述与照片。请勿提交无关个人信息或在深水区停留拍摄，人身安全第一。</div>
     </div>
 
     <div class="card">
-      <h2>📋 最新报汛 <span style="float:right;font-size:11px;color:#90a4ae" id="whoAmI"></span></h2>
+      <h2><i data-ico="list"></i> 最新报汛 <span style="float:right;font-weight:400;font-size:12px;color:var(--text-3)" id="whoAmI"></span></h2>
       <div id="rpList">加载中...</div>
     </div>
 
     <div class="card">
-      <h2>订阅预警 <span style="float:right;font-size:11px;color:#90a4ae">须先确认邮箱</span></h2>
+      <h2>订阅预警 <span style="float:right;font-weight:400;font-size:12px;color:var(--text-3)">须先确认邮箱</span></h2>
       <div class="fld">
-        <label>邮箱</label>
+        <label for="subEmail">邮箱</label>
         <input id="subEmail" type="email" placeholder="you@example.com" />
       </div>
       <div class="fld">
-        <label>关注分区</label>
+        <label for="subZone">关注分区</label>
         <select id="subZone">
           <option>全部</option>
           <option>区1</option><option>区2</option><option>区3</option>
@@ -130,12 +144,12 @@
           <option>区7</option><option>区8</option><option>区9</option>
         </select>
       </div>
-      <button id="subBtn">订阅预警</button>
+      <button id="subBtn" type="button">订阅预警</button>
       <div id="subMsg" role="status" aria-live="polite"></div>
       <div class="note">登记不代表立即通知；请按邮件链接确认订阅。仅在邮件服务可用且管理员发布匹配分区的预警时发送通知，可通过邮件中的退订链接取消。</div>
     </div>
   </div>
-  <script src="frontend/assets/common.js"></script>
+  <script src="/frontend/assets/common.js"></script>
   <script>
     var B = FLOOD.CFG.bounds;
     var curLon = null, curLat = null, imgData = null;
@@ -157,7 +171,7 @@
         .sort(function(a, b) { return b.ratio_pct - a.ratio_pct; })[0];
       el('warnTx').innerHTML = '按 100 年一遇情景自动分级 · 淹没 ' + FLOOD.esc(w.flooded_area_km2) + ' km²<br/>' +
         FLOOD.esc(w.advice) + (hot ? '<br/>最高风险: 区' + FLOOD.esc(hot.zone) + '(' + FLOOD.esc(hot.level) + ', 陆地淹没 ' + Math.round(hot.ratio_pct) + '%)' : '') +
-        '<br/><span style="opacity:0.75;font-size:10px">计算时间 ' + FLOOD.esc(w.published_at) + ' · 阈值: ' + FLOOD.esc(w.thresholds) + ' · 查看不会发送通知</span>';
+        '<br/><span style="opacity:0.85;font-size:12px">计算时间 ' + FLOOD.esc(w.published_at) + ' · 阈值: ' + FLOOD.esc(w.thresholds) + ' · 查看不会发送通知</span>';
     }).catch(function() { el('warnTx').textContent = '预警服务不可用'; });
 
     // ---- 雨情卡 ----
@@ -171,22 +185,22 @@
     // ---- 定位 ----
     el('geoBtn').onclick = function() {
       if (!navigator.geolocation) { el('msg').className = 'bad'; el('msg').textContent = '浏览器不支持定位'; return; }
-      el('geoBtn').textContent = '定位中...';
+      el('geoBtn').innerHTML = FLOOD.icon('pin') + ' 定位中...';
       navigator.geolocation.getCurrentPosition(function(pos) {
         curLon = pos.coords.longitude; curLat = pos.coords.latitude;
         if (!Number.isFinite(curLon) || !Number.isFinite(curLat)) {
           curLon = null; curLat = null;
           el('msg').className = 'bad'; el('msg').textContent = '定位坐标无效，请手动描述位置';
-          el('geoBtn').textContent = '重新定位';
+          el('geoBtn').innerHTML = FLOOD.icon('pin') + ' 重新定位';
           return;
         }
         var inBox = curLon >= B.west && curLon <= B.east && curLat >= B.south && curLat <= B.north;
         el('msg').className = 'ok';
         el('msg').textContent = '定位成功: ' + curLon.toFixed(5) + ', ' + curLat.toFixed(5) + (inBox ? '(研究区内)' : '(研究区外, 仅记录)');
-        el('geoBtn').textContent = '📍 已定位';
+        el('geoBtn').innerHTML = FLOOD.icon('pin') + ' 已定位';
       }, function() {
         el('msg').className = 'bad'; el('msg').textContent = '定位失败, 请手动描述位置';
-        el('geoBtn').textContent = '📍 定位';
+        el('geoBtn').innerHTML = FLOOD.icon('pin') + ' 定位';
       }, { enableHighAccuracy: true, timeout: 8000 });
     };
 
@@ -196,6 +210,7 @@
       var f = this.files && this.files[0];
       if (!f) return;
       var seq = ++photoSeq;
+      el('photoName').textContent = f.name;
       // 选了新照片就先清掉上一张: 新照片读不出来时不带着旧照片提交, 预览也不残留
       imgData = null; el('imgPrev').style.display = 'none';
       var fail = function() {
@@ -234,11 +249,11 @@
                                 depth_est: el('depth').value, desc: el('desc').value, image: imgData }) })
         .then(function(r) { return r.json(); }).then(function(d) {
           btn.disabled = false;
-          if (d.error) { el('msg').className = 'bad'; el('msg').textContent = '⚠ ' + d.error; return; }
-          el('msg').className = 'ok'; el('msg').textContent = '✓ 报汛提交成功(编号 ' + d.id + '), 等待核实';
+          if (d.error) { el('msg').className = 'bad'; el('msg').innerHTML = FLOOD.icon('alert') + ' ' + FLOOD.esc(d.error); return; }
+          el('msg').className = 'ok'; el('msg').innerHTML = FLOOD.icon('check') + ' 报汛提交成功(编号 ' + FLOOD.esc(d.id) + '), 等待核实';
           el('desc').value = ''; imgData = null; el('imgPrev').style.display = 'none';
           loadReports();
-        }).catch(function(e) { btn.disabled = false; el('msg').className = 'bad'; el('msg').textContent = '⚠ 提交失败'; });
+        }).catch(function(e) { btn.disabled = false; el('msg').className = 'bad'; el('msg').innerHTML = FLOOD.icon('alert') + ' 提交失败'; });
     };
 
     // ---- 报汛列表 ----
@@ -324,7 +339,7 @@
             var loc = FLOOD.esc((adm && x.location_text) || coords);
             div.innerHTML = '<div class="t"><span>' + loc + '</span>' +
               '<span class="badge ' + (STAT_CLS[x.status] || 'b3') + '">' + FLOOD.esc(x.status) + '</span></div>' +
-              '<div class="d">[' + FLOOD.esc(x.category || '积水') + '] ' + FLOOD.esc(x.depth_est || '') + (adm && x.desc ? ' · ' + FLOOD.esc(x.desc) : '') + '<br/><span style="font-size:10px">' + FLOOD.esc(x.created_at) + '</span></div>';
+              '<div class="d">[' + FLOOD.esc(x.category || '积水') + '] ' + FLOOD.esc(x.depth_est || '') + (adm && x.desc ? ' · ' + FLOOD.esc(x.desc) : '') + '<br/><span style="font-size: 12px">' + FLOOD.esc(x.created_at) + '</span></div>';
             if (adm) {
               var bar = document.createElement('div');
               bar.className = 'adm'; bar.style.display = 'flex';
@@ -343,7 +358,7 @@
                       if (d.ok !== true) throw new Error('未能确认更新结果');
                       loadReports();
                     }).catch(function(e) {
-                      b.disabled = false; alert('更新失败: ' + e.message);
+                      b.disabled = false; FLOOD.toast('更新失败: ' + e.message, 'error');
                       loadReports();   // 多半是登录态变了: 重新确认权限并刷新列表
                     });
                 };
