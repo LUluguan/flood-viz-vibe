@@ -183,8 +183,9 @@ def test_frontend_token_header_regression():
     assert "'x-auth-token': localStorage" in mob or '"x-auth-token": localStorage' in mob
     assert "status?token=" not in mob
     assert "FLOOD.esc" in idx and "esc:" in cjs
-    # 水体按斑块独立水面
-    assert "polyW" in idx and "waterScale" in idx
+    # 水体按斑块独立水面: 逐斑块水位的判定在 common.js 的 waterLevel(主页经 polyW 调用);
+    # 原先一并检查的 waterScale(整体涨落比例)已随动画改造移除, 高度恒定的约束由 test_frontend_behavior.py 守护
+    assert "polyW" in idx and "function waterLevel" in cjs
     assert "waterPrimitive" not in idx, "死代码 waterPrimitive 应已清理"
     # 单点过程线面板
     assert "/api/hydrograph" in idx

@@ -171,7 +171,7 @@ def test_index_html_new_features():
     html = open("frontend/pages/index.html", encoding="utf-8").read()
     for kw in ["cSlider", "stormBtn", "hsList", "evBtns", "baseBtn", "playStorm",
                "fetchImpact", "/api/hotspots", "/api/impact", "analysis.html",
-               "switchEvent", "/api/realevent", "animateWaterTo"]:
+               "switchEvent", "/api/realevent", "animateWaterIn"]:
         assert kw in html, "index.html 缺新功能: %s" % kw
     print("index.html 新功能标记齐备 OK")
 
@@ -181,12 +181,12 @@ def test_no_hardcoded_keys():
     import re, subprocess
     pat_tdt = re.compile(r"['\"][0-9a-f]{32}['\"]")
     pat_jwt = re.compile(r"eyJ[A-Za-z0-9_-]{20,}")
-    for f in ["frontend/pages/index.html", "frontend/pages/flood.html", "frontend/pages/realevent.html",
+    for f in ["frontend/pages/index.html", "frontend/pages/realevent.html",
               "frontend/pages/analysis.html", "frontend/pages/dashboard.html", "frontend/pages/unet.html"]:
         html = open(f, encoding="utf-8").read()
         assert not pat_tdt.search(html), "%s 仍内嵌 32 位 key 字面量" % f
         assert not pat_jwt.search(html), "%s 仍内嵌 Ion JWT" % f
-        if f.split("/")[-1] in ("index.html", "flood.html", "realevent.html"):
+        if f.split("/")[-1] in ("index.html", "realevent.html"):
             assert "config.local.js" in html, "%s 未引用 frontend/assets/config.local.js" % f
     # config.local.js 必须被 gitignore 且未被跟踪
     r = subprocess.run(["git", "check-ignore", "frontend/assets/config.local.js"], capture_output=True)

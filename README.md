@@ -46,6 +46,7 @@ uvicorn app:app --host 127.0.0.1 --port 8001
 ```
 
 前端资源(Cesium 1.95 / ECharts 5.5)已本地化到 `frontend/assets/`,不依赖 jsdelivr CDN;仅天地图底图需联网(三源底图可切换容错)。
+页面统一引入 `frontend/assets/common.css`(设计令牌、键盘焦点样式、地图页窄屏底部抽屉)与 `common.js`(轻提示 `FLOOD.toast`、内联 SVG 图标、水体构建);按钮一律用 `<button>`、图标不用 emoji、字号不小于 12px —— 这些约定由 `tests/test_frontend_quality.py` 与 `tests/test_frontend_behavior.py` 守住, 详见 `AGENTS.md`。
 
 ## 演示流程
 
@@ -87,8 +88,8 @@ backend/
 │  floodviz/storage/    store(JSON 持久化) / subscription(订阅确认)
 │  floodviz/ml/         model / apply / change / satellite(UNet 与卫星数据)
 frontend/
-│  pages/               12 个入口页(对外 URL 仍是 /index.html 等, 由服务端显式路由转发)
-│  assets/              本地化前端资源(Cesium 1.95 + ECharts 5.5 + common.js)
+│  pages/               11 个入口页(对外 URL 仍是 /index.html 等, 由服务端显式路由转发)
+│  assets/              本地化前端资源(Cesium 1.95 + ECharts 5.5 + common.js + common.css 设计令牌 + favicon.svg)
 │  assets/data/         前端生成数据(*_data.js / buildings_3d*.js / flood_*.js / flood_depth_*y.png)
 pipeline/               数据管线(按序手动执行): prep_precip → prep_return_period → prep_design_storm
                         → fetch_dem → bathtub_flood → load_flood_pg → export_*; UNet: train/eval/infer;

@@ -5,7 +5,7 @@ import os
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES = ["frontend/pages/index.html", "frontend/pages/dashboard.html", "frontend/pages/flood.html", "frontend/pages/realevent.html", "frontend/pages/unet.html",
+PAGES = ["frontend/pages/index.html", "frontend/pages/dashboard.html", "frontend/pages/realevent.html", "frontend/pages/unet.html",
          "frontend/pages/welcome.html", "frontend/pages/login.html", "frontend/pages/mobile.html", "frontend/pages/analysis.html", "frontend/pages/compare.html",
          "frontend/pages/thematic.html"]
 # 本地私有凭据(gitignore, 不随仓库/镜像/交付包分发): 干净检出上必然缺失, 不算断链;
@@ -18,7 +18,7 @@ def test_local_resources():
         assert "cdn.jsdelivr.net" not in html, "%s 仍引用 jsdelivr" % p
         assert "unpkg.com" not in html, "%s 仍引用 unpkg" % p
         # 页面引用的本地相对资源(src=/fetch 字符串)必须存在于磁盘(动态拼接的除外:
-        # flood.html 的 'web/data/flood_depth_' + T + 'y.png' 以单引号分段, 静态正则取不到完整名)
+        # 以单引号分段拼接的资源名, 静态正则取不到完整名)
         refs = set()
         for m in re.finditer(r'''(?:src=|fetch\(\s*)["']([^"']+\.js)["']''', html):
             refs.add(m.group(1))
