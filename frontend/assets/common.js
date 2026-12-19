@@ -54,12 +54,40 @@
       clearTimeout(timer);
       try {
         var ion = new Cesium.IonImageryProvider({ assetId: 2 });   // Cesium World Imagery
-        viewer.imageryLayers.add(ion, 0);                          // 插到最底层, 天地图仍在上面
+        // 必须走 addImageryProvider(provider, index): add(layer, index) 收的是 ImageryLayer, 当前版本的
+        // add() 不做类型检查, 把 provider 塞进图层集合后下一帧 queueReprojectionCommands 抛 TypeError,
+        // Cesium 随即停止渲染并弹出错误面板 —— 兜底反而让三维场景整个挂掉。
+        viewer.imageryLayers.addImageryProvider(ion, 0);            // 插到最底层, 天地图仍在上面
         console.warn("天地图不可用(" + (e && e.message || e) + "), 已启用 Ion 影像兜底");
       } catch (e2) {
         console.warn("天地图不可用且 Ion 兜底失败:", e2);
       }
     });
+  }
+
+  // 斑块水位: properties.W(逐洼地)优先, 兼容无属性要素(GeoScene/旧数据)
+  function waterLevel(feature, scenarioW) {
+    var w = feature && feature.properties && feature.properties.W;
+    return (isFinite(w) && w > 0) ? w : scenarioW;
+  }
+
+  // 三维水体基础层: 每个淹没多边形按自身水位挤出一个水面, 返回新建的实体。
+  // 高度必须是常量: 高度属性一旦非恒定(CallbackProperty), Cesium 就把该实体当"动态几何",
+  // 每帧在主线程销毁重建 —— 主页 508 个淹没斑块时实测只有约 4fps。淡入/微闪只改材质颜色, 不改几何。
+  function addBaseWater(o) {
+    var list = [], viewer = o.viewer, Cesium = o.Cesium, W = o.W;
+    (o.features || []).forEach(function (f) {
+      var ring = f && f.geometry && f.geometry.coordinates && f.geometry.coordinates[0];
+      if (!ring) return;
+      var w = waterLevel(f, W);
+      if (!(w > 0)) return;
+      var pos = [];
+      ring.forEach(function (p) { pos.push(p[0], p[1]); });
+      list.push(viewer.entities.add({
+        polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(pos), height: 0, extrudedHeight: w, material: o.material() }
+      }));
+    });
+    return list;
   }
 
   // HTML 转义(mobile.html 原实现上移共用): 接口返回/用户可控字段进 innerHTML 前必须过它
@@ -90,6 +118,93 @@
     return null;
   }
 
+  // 轻提示(取代原生 alert): 不阻塞操作, role=status 让读屏播报; 文本走 textContent, 不解析 HTML。
+  // kind: "info"(默认) / "ok" / "error"; 错误停留更久。doc/ttlMs 供测试注入。
+  function toast(message, kind, doc, ttlMs) {
+    var d = doc || document;
+    var region = d.querySelector(".toast-region");
+    if (!region) {
+      region = d.createElement("div");
+      region.className = "toast-region";
+      region.setAttribute("role", "status");
+      region.setAttribute("aria-live", "polite");
+      d.body.appendChild(region);
+    }
+    var el = d.createElement("div");
+    el.className = "toast";
+    el.setAttribute("data-kind", kind || "info");
+    el.textContent = String(message == null ? "" : message);
+    region.appendChild(el);
+    setTimeout(function () {
+      if (el.parentNode) el.parentNode.removeChild(el);
+      if (!region.children.length && region.parentNode) region.parentNode.removeChild(region);
+    }, ttlMs || (kind === "error" ? 6000 : 3500));
+    return el;
+  }
+
+  // 内联 SVG 图标(24×24, 描边跟随文字颜色)。emoji 在不同系统上字形、颜色、基线都不一致,
+  // 站内图标统一从这里取; 图标是装饰性的(aria-hidden), 含义由旁边的文字表达。
+  var ICONS = {
+    wave: '<path d="M2 10c2.5 0 2.5-3 5-3s2.5 3 5 3 2.5-3 5-3 2.5 3 5 3"/><path d="M2 17c2.5 0 2.5-3 5-3s2.5 3 5 3 2.5-3 5-3 2.5 3 5 3"/>',
+    chart: '<path d="M4 20v-9M12 20V5M20 20v-6M3 20h18"/>',
+    network: '<circle cx="5" cy="12" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 11l10-4M7 13l10 4"/>',
+    map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
+    scale: '<path d="M12 3v18M7 21h10M12 6H6M12 6h6"/><path d="M6 6l-3 7h6L6 6zM18 6l-3 7h6l-3-7z"/>',
+    phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    lifebuoy: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M5.6 5.6l3.2 3.2M18.4 5.6l-3.2 3.2M5.6 18.4l3.2-3.2M18.4 18.4l-3.2-3.2"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5-9 9"/>',
+    grid: '<path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/>',
+    range: '<path d="M4 12h4M16 12h4M12 5v14M8 5h8M8 19h8"/>',
+    dice: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"/>',
+    bolt: '<path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/>',
+    alert: '<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/>',
+    play: '<path d="M7 5v14l11-7-11-7z"/>',
+    rain: '<path d="M17 15H7a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17.1 8.5 3.5 3.5 0 0 1 17 15z"/><path d="M8 18l-1 2.5M12.5 18l-1 2.5M17 18l-1 2.5"/>',
+    chat: '<path d="M4 5h16v11H9l-5 4V5z"/>',
+    bot: '<rect x="5" y="9" width="14" height="9" rx="2"/><path d="M12 4v5M12 4h.01M9 13h.01M15 13h.01M9.5 16h5"/>',
+    bell: '<path d="M6 9a6 6 0 0 1 12 0v4l2 3H4l2-3V9z"/><path d="M10 19a2 2 0 0 0 4 0"/>',
+    list: '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+    pin: '<path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/>',
+    download: '<path d="M12 4v11M6.5 10.5 12 16l5.5-5.5M5 20h14"/>',
+    sliders: '<path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/>',
+    ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+    hospital: '<path d="M4 21V5h12v16M16 9h4v12M8 21v-4h4v4"/><path d="M10 8v4M8 10h4M2 21h20"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    check: '<path d="m5 12 5 5L20 7"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    home: '<path d="M3 11 12 3l9 8M5 10v10h14V10"/>'
+  };
+  function icon(name) {
+    var body = ICONS[name];
+    return body ? '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + body + "</svg>" : "";
+  }
+  // 把页面里的 <i data-ico="name"></i> 占位替换成图标
+  function mountIcons(root) {
+    (root || document).querySelectorAll("[data-ico]").forEach(function (el) {
+      el.innerHTML = icon(el.getAttribute("data-ico"));
+      el.classList.add("ico");
+    });
+  }
+
+  // 地图页侧栏(.map-panel)在窄屏是底部抽屉: 点标题栏折叠/展开, 把地图露出来。桌面端该按钮不显示。
+  function initSheetToggle(root) {
+    var panel = (root || document).querySelector(".map-panel");
+    var btn = panel && panel.querySelector(".sheet-toggle");
+    if (!btn) return null;
+    btn.addEventListener("click", function () {
+      var collapsed = panel.classList.toggle("collapsed");
+      btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      var label = btn.querySelector(".sheet-toggle-text");
+      if (label) label.textContent = collapsed ? "展开" : "收起";
+      // 地图容器(.map-host)按抽屉当前高度让位: resize 让地图引擎按新尺寸重排, sheettoggle 供页面做镜头等后续处理
+      document.documentElement.style.setProperty("--sheet-h", collapsed ? "52px" : "56vh");
+      window.dispatchEvent(new Event("resize"));
+      window.dispatchEvent(new Event("sheettoggle"));
+    });
+    return btn;
+  }
+
   global.FLOOD = {
     CFG: CFG,
     getJSON: getJSON,
@@ -99,6 +214,18 @@
     geoTiffProblem: geoTiffProblem,
     WARN_STYLE: WARN_STYLE,
     warnLevelByArea: warnLevelByArea,
-    basemapFallback: basemapFallback
+    basemapFallback: basemapFallback,
+    waterLevel: waterLevel,
+    addBaseWater: addBaseWater,
+    toast: toast,
+    icon: icon,
+    mountIcons: mountIcons,
+    initSheetToggle: initSheetToggle
   };
+
+  // 页面标记就绪后自动挂图标与底部抽屉开关(本脚本在 body 末尾加载, 此时 DOM 已就绪)
+  if (typeof document !== "undefined") {
+    var ready = function () { mountIcons(document); initSheetToggle(document); };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready); else ready();
+  }
 })(window);
