@@ -4,6 +4,14 @@
 实现不同重现期降雨条件下城市**积水深度与淹没范围**的三维动态表达,并支持**真实洪涝事件**——由
 Sentinel-1/Sentinel-2 真实卫星影像经 UNet 水体提取、水位反演得到三维水深。
 
+## 作品介绍视频
+
+[![点击封面播放作品介绍视频（03:59）](docs/media/intro-demo-poster.jpg)](docs/media/intro-demo.mp4)
+
+> 03:59 全流程演示录屏(1080p / 60fps):专题图工作台 → 数据大屏 → 情景双屏对比 → 三维洪涝模拟
+> (重现期情景 / 真实事件 / 疏散分析 / 在线模拟) → 欢迎页。点击封面进入 GitHub 内置播放器播放,
+> 也可直接下载 [intro-demo.mp4](docs/media/intro-demo.mp4)(约 85 MB)。
+
 ## 快速开始
 
 ### 方式一:Windows 一键脚本(推荐演示)
@@ -98,6 +106,7 @@ deploy/                 watchdog.bat(演示守护) / load_buildings.sql(PostGIS 
 tools/                  工程工具(瓦片切片/不确定性带/交付同步/文档生成)
 tests/                  自动化测试(普通 assert 脚本, 兼容 pytest 与直接运行)
 docs/                   RUNTIME_CHECKLIST(部署自检) / WORKFLOW / design(设计稿)
+                        / media(intro-demo.mp4 作品介绍视频 + intro-demo-poster.jpg 封面)
 setup.bat / run.bat     Windows 一键安装/启动
 Dockerfile / docker-compose.yml / .dockerignore    Docker 部署
 flood_out/              重现期计算结果(水深 tif / 淹没 geojson / scenarios.json)
