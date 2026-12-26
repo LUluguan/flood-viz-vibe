@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""download_web_libs.py — 下载 Cesium 1.95 + ECharts 5.5 到 web/ 本地化, 消除 jsdelivr CDN 依赖。
+"""download_web_libs.py — 下载 Cesium 1.95 + ECharts 5.5 到 frontend/assets/ 本地化, 消除 jsdelivr CDN 依赖。
 用法: D:/python.exe tools/download_web_libs.py
 """
 import os, requests
@@ -12,7 +12,7 @@ WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "frontend",
 
 
 def _relpath(path):
-    # 相对 web/ 显示: 仓库不在当前盘符(或 cwd 不同盘)时, 不带基准的 relpath 会直接抛 ValueError
+    # 相对 frontend/assets/ 显示: 仓库不在当前盘符(或 cwd 不同盘)时, 不带基准的 relpath 会直接抛 ValueError
     return os.path.relpath(path, os.path.abspath(WEB))
 
 

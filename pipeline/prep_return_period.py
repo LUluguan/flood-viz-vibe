@@ -63,6 +63,32 @@ def geo_from_first_tif():
     return (x0, res_x, 0.0, y0, 0.0, -res_y)
 
 
+def gumbel_fit(X):
+    """Gumbel 矩法(MOM)逐像元拟合。X: (年数, 行, 列) 的年极值样本, NaN 表示缺测(逐像元跳过)。
+    返回 (mu, beta) = (位置参数, 尺度参数), 形状同 X 的后两维。"""
+    mean = np.nanmean(X, axis=0)
+    std = np.nanstd(X, axis=0)
+    beta = std * np.sqrt(6.0) / np.pi                 # 尺度参数
+    mu = mean - GAMMA * beta                          # 位置参数
+    beta = np.where(beta < 1e-6, 1e-6, beta)          # 防 0
+    return mu, beta
+
+
+def gumbel_return_levels(X, returns=RETURNS):
+    """年极值样本 -> 各重现期雨量(纯函数, 无文件读写)。X: (年数, 行, 列), NaN=缺测。
+    返回 (len(returns), 行, 列) float32, 波段顺序同 returns;
+    任一年缺测的像元不参与外推, 各波段为 NaN(样本本就只有 5 年)。"""
+    valid = np.isfinite(X).all(axis=0)                # 每年都有效的像元
+    mu, beta = gumbel_fit(X)
+    bands = []
+    for T in returns:
+        p_exceed = 1.0 / T
+        xT = mu - beta * np.log(-np.log(1.0 - p_exceed))
+        xT = np.where(valid, xT, np.nan)
+        bands.append(xT.astype(np.float32))
+    return np.stack(bands)
+
+
 def main():
     # 1) 读取 5 年逐月降雨 -> 年最大月雨量 (mm)
     annual_max = []
@@ -76,23 +102,9 @@ def main():
         print("  %d: annual-max month rain mm  min=%.1f max=%.1f nan=%d"
               % (yr, np.nanmin(am), np.nanmax(am), int(np.isnan(am).sum())))
     X = np.stack(annual_max)                          # (5, 720, 1200) mm
-    valid = np.isfinite(X).all(axis=0)                # 5 年都有效的像元
 
-    # 2) Gumbel 矩法拟合 (逐像元向量化)
-    mean = np.nanmean(X, axis=0)
-    std = np.nanstd(X, axis=0)
-    beta = std * np.sqrt(6.0) / np.pi                 # 尺度参数
-    mu = mean - GAMMA * beta                          # 位置参数
-    beta = np.where(beta < 1e-6, 1e-6, beta)          # 防 0
-
-    # 3) 各重现期雨量: x_T = mu - beta*ln(-ln(1-1/T))
-    bands = []
-    for T in RETURNS:
-        p_exceed = 1.0 / T
-        xT = mu - beta * np.log(-np.log(1.0 - p_exceed))
-        xT = np.where(valid, xT, np.nan)
-        bands.append(xT.astype(np.float32))
-    out = np.stack(bands)                             # (5, 720, 1200)
+    # 2) + 3) Gumbel 矩法拟合(逐像元) 与各重现期雨量 x_T = mu - beta*ln(-ln(1-1/T))
+    out = gumbel_return_levels(X, RETURNS)            # (5, 720, 1200)
 
     # 4) 写出 GeoTIFF (NaN 作为无效; GDAL 读取后自行处理)
     geo = geo_from_first_tif()

@@ -456,7 +456,7 @@ def test_evacuation_core_missing_depth_and_cache(monkeypatch):
 def test_bathtub_returns_display_level_and_field(monkeypatch):
     z = np.ones((3, 3), dtype="float32")
     fake_terrain(monkeypatch, z)
-    level, depth = flood_sim._bathtub(z, 0.2)
+    level, depth = flood_sim._bathtub(0.2)
     assert level == pytest.approx(2.0) and (depth == 0.2).all()
 
 

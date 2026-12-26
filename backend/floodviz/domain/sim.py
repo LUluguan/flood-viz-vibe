@@ -2,6 +2,7 @@
 """在线模拟/单点过程线/集合预报的计算核心(供端点与问答工具共用)。
 
 2026-12 重构: 自 app.py 逐字迁出, 函数体未改; 只生成 import, 并把数据源接缝的调用写成模块属性形式。
+2026-12-25 审计 P2-9: _bathtub 去掉从未使用的 z 参数(地形始终来自 _get_flood_model)。
 """
 from backend.floodviz.core import proj_fix as proj_fix  # noqa: F401  PROJ 冲突修复(须在 import rasterio 之前; 单独 import 本模块时也要生效)
 import json
@@ -21,9 +22,9 @@ from backend.floodviz.paths import ROOT  # 仓库根(与 app.py 同级)
 _C_LO, C_HI = 0.05, 0.95   # 径流系数取值范围: 模拟端点的 Query 校验、集合采样钳位与 LLM 工具参数校验共用
 
 
-def _bathtub(z, q):
+def _bathtub(q):
     """多洼地独立水面浴缸法(对标§四1; 实现唯一权威 flood_core.DepressionModel)。
-    返回 (展示水位=最深洼地水面, 全域水深栅格 float32)。z 须来自 _get_dtm()。"""
+    返回 (展示水位=最深洼地水面, 全域水深栅格 float32)。地形取自 _get_flood_model(), 与 _get_dtm() 同源。"""
     model, transform = flood_terrain._get_flood_model()
     depth, info = model.flood(q, cell_area_m2(transform))
     return info["water_level_m"], depth

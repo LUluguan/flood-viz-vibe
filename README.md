@@ -99,7 +99,7 @@ frontend/
 │  pages/               11 个入口页(对外 URL 仍是 /index.html 等, 由服务端显式路由转发)
 │  assets/              本地化前端资源(Cesium 1.95 + ECharts 5.5 + common.js + common.css 设计令牌 + favicon.svg)
 │  assets/data/         前端生成数据(*_data.js / buildings_3d*.js / flood_*.js / flood_depth_*y.png)
-pipeline/               数据管线(按序手动执行): prep_precip → prep_return_period → prep_design_storm
+pipeline/               数据管线(按序手动执行): prep_precip → prep_return_period(可选, 见下) → prep_design_storm
                         → fetch_dem → bathtub_flood → load_flood_pg → export_*; UNet: train/eval/infer;
                         真实事件: realevent_beijiang(下载卫星影像→UNet→水位反演→导出)
 deploy/                 watchdog.bat(演示守护) / load_buildings.sql(PostGIS 建表)
@@ -150,7 +150,7 @@ python tools/sync_delivery.py --check
 
 ```bash
 python pipeline/prep_precip.py          # nc → 12 波段 GeoTIFF
-python pipeline/prep_return_period.py   # Gumbel 拟合 → 重现期雨量
+python pipeline/prep_return_period.py   # Gumbel 拟合 → 重现期雨量 precip_tif/return_period.tif(可选: 目前没有下游脚本读取它)
 python pipeline/prep_design_storm.py    # P-III 24h 设计暴雨 → flood_out/design_storm_24h.json(浴缸法输入, 必跑)
 python pipeline/fetch_dem.py            # 拉取 GLO-30 研究区窗口
 python pipeline/bathtub_flood.py        # 浴缸法 → 水深/淹没范围/scenarios
@@ -163,7 +163,7 @@ python pipeline/realevent_beijiang.py   # 真实事件管线(需联网下载卫�
 ## 测试
 
 ```bash
-pytest            # 日常回归: 全量离线用例(数量以 pytest --collect-only 为准), 约 20s(真实外网用例默认跳过)
+pytest            # 日常回归: 全量离线用例(数量以 pytest --collect-only 为准), 本机实测约 2 分钟、负载高时更久(真实外网用例默认跳过)
 pytest -m network # 真实外网链路: STAC 检索/匿名签名/COG 窗口读取(耗时随网络 20s~3min)
 ```
 
@@ -208,7 +208,7 @@ pytest -m network # 真实外网链路: STAC 检索/匿名签名/COG 窗口读�
 > 静态资源服务使用扩展名白名单(`SafeStaticFiles`): `.env`、模型(`.pt`)、缓存(`.npz`)、
 > 文档(`.docx/.md`)、脚本(`.py/.bat`)等敏感或大文件一律 404, 仅前端资源可访问。
 
-交互式 API 文档默认关闭(不向访客暴露接口面); 设环境变量 `FLOOD_DOCS=1` 后访问 `http://127.0.0.1:8001/docs` 开启(全部 26 个接口已按「情景/影响分析/在线模拟/预警/疏散/专题图/公众报汛」等分组)。
+交互式 API 文档默认关闭(不向访客暴露接口面); 设环境变量 `FLOOD_DOCS=1` 后访问 `http://127.0.0.1:8001/docs` 开启(接口在文档里按「情景与栅格/影响分析/在线模拟/实时雨情/预警发布/疏散分析/专题图/真实事件/OGC/GeoScene/公众报汛/订阅预警/智能问答/UNet 推理/系统」分组, 登录相关的 `/api/auth/*` 未分组; 上表只列主要接口)。
 
 ### curl 快速示例
 

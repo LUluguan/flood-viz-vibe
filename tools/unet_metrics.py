@@ -16,6 +16,7 @@ import glob, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
 from PIL import Image
+from backend.floodviz.core import clock as app_clock   # 时间戳用全站统一的北京时间
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAMPLES = os.path.join(ROOT, "unet_out", "samples")
@@ -103,7 +104,7 @@ def main():
                  + ("本次无有效样本，未计算指标。" if not n else
                     "含缺少原始掩膜的降级样本：RGB 颜色估算可能把地物误判为水体，不是精确指标。"
                     if approximate else "本次按原始二值掩膜计算。")),
-        "generated_at": __import__("datetime").datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "generated_at": app_clock.now().strftime(app_clock.FORMAT_MINUTE),
     }
     with open(OUT_JSON, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)

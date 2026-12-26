@@ -23,12 +23,16 @@ import urllib.parse
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)                       # 共享模块 backend.floodviz.core 在仓库根下(同 tools/make_cogs.py)
+from backend.floodviz.core import clock as app_clock   # 时间戳用全站统一的北京时间
+from backend.floodviz.core.config import STUDY_WS     # 研究区唯一权威常量(west, south, east, north)
+
 OUT = os.path.join(ROOT, "flood_out", "critical_facilities.json")
 KEY_FILE = os.path.join(ROOT, "frontend", "assets", "config.local.js")
 
 KEYWORDS = ["医院", "学校", "消防站", "派出所", "泵站", "变电站", "幼儿园"]
-BBOX = (113.30, 23.09, 113.34, 23.13)          # 与 pipeline_config.STUDY_WS 一致
-MAPBOUND = "113.300000,23.090000,113.340000,23.130000"
+BBOX = STUDY_WS                               # 检索范围: 直接引用全仓常量, 不再手抄一份
+MAPBOUND = ",".join("%.6f" % v for v in STUDY_WS)   # 天地图查询串(west,south,east,north): 与 BBOX 同源
 SPECIFY_HINT = "广州市(地图视野限定, 本地按 bbox 严格过滤)"
 PAGES = 2                                       # 每类抓 2 页 × 60 条
 
@@ -104,7 +108,7 @@ def main():
     if not out:
         print("无结果: 保留既有 JSON 不覆盖" if os.path.exists(OUT) else "无结果且无既有文件")
         return 0
-    payload = {"fetched_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+    payload = {"fetched_at": app_clock.now_text(),
                "source": "天地图地名搜索V2.0(queryType=1+mapBound, 研究区bbox过滤)",
                "keywords": KEYWORDS, "bbox": list(BBOX), "features": out}
     tmp = OUT + ".tmp"

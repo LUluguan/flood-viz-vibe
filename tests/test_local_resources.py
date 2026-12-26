@@ -1,18 +1,22 @@
 # -*- coding: utf-8 -*-
 """本地资源检查: 页面不得引用 CDN; 页面声明的本地脚本/数据必须真实存在。
-2026-10 工程化整理(数据迁入 web/data/)后, 本测试兼作"页面-资源断链"守护。"""
+2026-10 工程化整理(数据于 2026-12 迁入 frontend/assets/data/)后, 本测试兼作"页面-资源断链"守护。"""
 import os
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# 与 frontend/pages/ 下的 11 个页面一一对应(2026-12-25 审计 P2-5: 此前漏了 subscription.html)
 PAGES = ["frontend/pages/index.html", "frontend/pages/dashboard.html", "frontend/pages/realevent.html", "frontend/pages/unet.html",
          "frontend/pages/welcome.html", "frontend/pages/login.html", "frontend/pages/mobile.html", "frontend/pages/analysis.html", "frontend/pages/compare.html",
-         "frontend/pages/thematic.html"]
+         "frontend/pages/thematic.html", "frontend/pages/subscription.html"]
 # 本地私有凭据(gitignore, 不随仓库/镜像/交付包分发): 干净检出上必然缺失, 不算断链;
 # 但引用它的页面必须能在没有凭据时继续初始化(window.FLOOD_KEYS 守卫), 这一点在此守护。
 OPTIONAL_LOCAL = {"frontend/assets/config.local.js"}
 
 def test_local_resources():
+    # 清单与磁盘必须一一对应: 新增页面而忘了登记时, 这里直接失败, 而不是像 subscription.html 那样长期漏检
+    on_disk = {"frontend/pages/" + f for f in os.listdir(os.path.join(ROOT, "frontend", "pages")) if f.endswith(".html")}
+    assert on_disk == set(PAGES), "frontend/pages 下的页面与 PAGES 清单不一致: %s" % sorted(on_disk ^ set(PAGES))
     for p in PAGES:
         html = open(os.path.join(ROOT, p), encoding="utf-8").read()
         assert "cdn.jsdelivr.net" not in html, "%s 仍引用 jsdelivr" % p

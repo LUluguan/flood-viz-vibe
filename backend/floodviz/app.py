@@ -121,7 +121,7 @@ from backend.floodviz.storage.store import (_REPORT_DIR, _load_reports, _save_re
 from backend.floodviz.storage import store as store  # 数据目录等运行期设置的权威来源(属性访问, 便于测试替换)
 from backend.floodviz.core.render import colorize   # 水深色带唯一实现(app/导出脚本共用, ARC-01)
 from rasterio.features import shapes as _rio_shapes
-from backend.floodviz.ml.apply import predict_mask
+from backend.floodviz.ml.apply import load_model, predict_mask
 
 # GeoScene / ArcGIS Online 服务(可选; 满足竞赛"不脱离GeoScene服务器端"要求)
 # 配置任一项即启用对应部分(发布至少一个服务即可形成对 GeoScene 服务器端的依赖)
@@ -312,14 +312,28 @@ _unc_m = _Memo()
 
 
 # ==== 真实事件(多事件注册表) ====
+def _check_event_registry(reg):
+    """注册表须为 {default: 事件 id 或 null, events: [{id, name, dir}, ...]}(三个字段均为字符串)。
+    不合规抛 ValueError, 由 _event_registry 按损坏处理 —— 消费方都是直接下标访问, 结构不对会 500。"""
+    if not isinstance(reg, dict) or not isinstance(reg.get("events"), list):
+        raise ValueError("须为含 events 数组的对象")
+    if "default" not in reg or (reg["default"] is not None and not isinstance(reg["default"], str)):
+        raise ValueError("default 须为事件 id 或 null")
+    for ev in reg["events"]:
+        if not isinstance(ev, dict) or not all(isinstance(ev.get(k), str) for k in ("id", "name", "dir")):
+            raise ValueError("事件记录须含字符串字段 id/name/dir: %r" % (ev,))
+
+
 def _event_registry():
     reg_p = os.path.join(ROOT, "realevent_out", "events.json")
     if os.path.exists(reg_p):
         try:
             with open(reg_p, encoding="utf-8") as f:
-                return json.load(f)
+                reg = json.load(f)
+            _check_event_registry(reg)
+            return reg
         except Exception as e:
-            _log.warning("事件注册表 realevent_out/events.json 解析失败, 真实事件页将为空: %s", e)
+            _log.warning("事件注册表 realevent_out/events.json 解析失败或结构非法, 改用兜底注册表: %s", e)
     # 旧单事件布局兜底(产物在 realevent_out/ 根目录)
     if os.path.exists(os.path.join(ROOT, "realevent_out", "realevent.json")):
         return {"default": "yingde",
@@ -391,7 +405,7 @@ def health():
             "unet_water_pt": _artifact(os.path.join("unet_out", "unet_water.pt")),
             "study_dtm": _artifact(os.path.join("dem", "study_dtm.tif")),
             "scenarios_json": _artifact(os.path.join("flood_out", "scenarios.json")),
-            "config_local_js": _artifact(os.path.join("web", "config.local.js")),
+            "config_local_js": _artifact(os.path.join("frontend", "assets", "config.local.js")),
         },
         "cache": {"hits": hits, "misses": misses,
                   "hit_rate": round(hits / max(hits + misses, 1), 3),
@@ -759,6 +773,11 @@ def predict(request: Request, file: UploadFile = File(...)):
     if not os.path.exists(ckpt):
         return JSONResponse({"error": "模型尚未训练完成"}, status_code=503)
     try:
+        load_model(ckpt)    # 进程级缓存: 权重损坏/不兼容在解析输入之前暴露, 与"输入不支持"区分开(2026-12-25 审计 P2-4)
+    except Exception:
+        _log.exception("UNet 模型加载失败(权重损坏或不兼容), /api/predict 暂不可用")
+        return JSONResponse({"error": "模型加载失败, 服务暂不可用"}, status_code=503)
+    try:
         data = _read_capped(file.file)
         if not _predict_slots.acquire(blocking=False):
             raise HTTPException(503, "推理任务繁忙，请稍后重试")
@@ -937,12 +956,17 @@ def warning(return_period: int = Query(100, ge=2, le=100)):
     # 2026-10 对标§四21: 配置 WECOM_WEBHOOK_URL / SMTP_* 后真实发送(企业微信+邮件),
     # 同"情景+等级"30 分钟冷却去重; 未配置时保持原演示统计口径, 后台发送不阻塞响应
     if _WARN_RANK.get(w.get("city_level", "无"), 0) >= 2:
-        subs = _load_subscribers()
-        w["notify"] = {"subscribers": len(subs),
-                       "channel": ("企业微信+邮件" if (WECOM_WEBHOOK_URL or SMTP_CFG["host"]) else "邮件(演示登记, 未真实发送)"),
-                       "note": "橙/红预警触发订阅触达; 正式业务接入短信网关"}
-        w["notify"]["note"] = "仅展示预警；通知须由管理员显式发布，且仅发往已确认的相应分区订阅"
-        w["notify"]["sent"] = False
+        channel = "企业微信+邮件" if (WECOM_WEBHOOK_URL or SMTP_CFG["host"]) else "邮件(演示登记, 未真实发送)"
+        note = "仅展示预警；通知须由管理员显式发布，且仅发往已确认的相应分区订阅"
+        # 订阅统计只是附加信息: 订阅表受损不能拖垮预警主体(2026-12-25 审计 P2-2)
+        try:
+            subscribers = len(_load_subscribers())
+        except store.StoreUnavailable as e:
+            _log.warning("订阅存储不可用, /api/warning 的订阅统计暂缺: %s", e)
+            w["notify"] = {"subscribers": None, "channel": channel, "note": "订阅存储不可用, 订阅统计暂缺; " + note,
+                           "sent": False, "degraded": True}
+        else:
+            w["notify"] = {"subscribers": subscribers, "channel": channel, "note": note, "sent": False}
     return w
 
 
@@ -1347,7 +1371,7 @@ def assistant(request: Request, payload: dict = Body(...)):
             return {"answer": "请提供 10–2000 mm 范围的 24h 雨量, 例如: 降雨 300 毫米会怎么样?"}
         d = _online_sim_core(rain, 0.5)
         z0, _ = flood_terrain._get_dtm()
-        lv = _compute_warning(z0, _bathtub(z0, rain / 1000 * 0.5)[1], "%gmm模拟" % rain)
+        lv = _compute_warning(z0, _bathtub(rain / 1000 * 0.5)[1], "%gmm模拟" % rain)
         ans = ("模拟 %.0f mm/24h(径流系数C=0.5): 反演水位 %.2f m, 淹没 %.2f km², "
                "最大水深 %.2f m; 受影响建筑 %s 栋, 约 %s, 估算直接损失约 %.0f 万元。城市预警等级: %s。"
                % (rain, d["water_level_m"], d["flooded_area_km2"], d["max_depth_m"],
@@ -1682,7 +1706,8 @@ def warning_publish(request: Request, payload: dict = Body(...)):
 def subscribe_list(request: Request, token: str = Query(None)):
     if not _require_admin(_token_from(request, token)):
         return JSONResponse({"error": "需要管理员登录"}, status_code=401)
-    return {"subscribers": _load_subscribers(), "total": len(_load_subscribers())}
+    subs = _load_subscribers()     # 只读一次: 两次读取之间列表可能变化, total 会与返回的列表对不上
+    return {"subscribers": subs, "total": len(subs)}
 
 
 @app.get("/api/ensemble", tags=["情景与栅格"])

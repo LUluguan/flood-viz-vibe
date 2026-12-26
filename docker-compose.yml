@@ -17,6 +17,24 @@ services:
       FLOOD_DATA_DIR: /app/state
       GEOSCENE_EXTENT_URL: "${GEOSCENE_EXTENT_URL:-}"
       GEOSCENE_DEPTH_URL: "${GEOSCENE_DEPTH_URL:-}"
+      # Optional integrations, same names as .env.example. Unset values keep the
+      # "not configured" fallback (demo/rule paths). Non-empty defaults mirror
+      # backend/floodviz/app.py, except SMTP_PORT: fixed at 465 here, while the backend
+      # picks 587 for STARTTLS when the port is unset, so set SMTP_PORT=587 explicitly.
+      PUBLIC_BASE_URL: "${PUBLIC_BASE_URL:-}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://open.bigmodel.cn/api/paas/v4}"
+      LLM_MODEL: "${LLM_MODEL:-glm-4-flash}"
+      WECOM_WEBHOOK_URL: "${WECOM_WEBHOOK_URL:-}"
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-465}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      SMTP_SECURITY: "${SMTP_SECURITY:-}"
+      SMTP_USE_TLS: "${SMTP_USE_TLS:-1}"
+      FLOOD_TRUST_PROXY: "${FLOOD_TRUST_PROXY:-0}"
+      FLOOD_DOCS: "${FLOOD_DOCS:-0}"
+      FLOOD_CJK_FONT: "${FLOOD_CJK_FONT:-}"
     volumes:
       - flood-state:/app/state
     restart: unless-stopped

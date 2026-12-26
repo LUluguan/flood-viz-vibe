@@ -1,5 +1,44 @@
 # CHANGELOG
 
+## [Unreleased] — 2026-12-26
+
+### 全量审计修复 Phase 1(2026-12-25 审计 P1-2 / P1-3 / P2-1, 先红后绿, 见 tests/test_2026_12_regressions.py)
+- 修复: 疏散分析中落在河道里、且 40 格内没有可通行陆地的建筑, 会让孤岛归因解包 `None`, `/api/evacuation` 返回 500;
+  `_nearest_cell` 对越界行列返回 `None`(负索引原先回绕到对边造成假命中)
+- 修复: `docker-compose.yml` 透传后端读取的可选配置(`PUBLIC_BASE_URL`、`LLM_*`、`WECOM_WEBHOOK_URL`、`SMTP_*`、
+  `FLOOD_TRUST_PROXY`、`FLOOD_DOCS`、`FLOOD_CJK_FONT`), 未设置时的默认值与后端一致(仅 `SMTP_PORT` 例外:
+  容器内固定按 465, 用 STARTTLS 需显式设 587); 此前容器内部署时 LLM 问答、确认邮件、预警触达静默处于未配置状态
+- 修复: `/api/health` 的 `artifacts.config_local_js` 改查 `frontend/assets/config.local.js`(页面迁移后仍查旧 `web/` 路径, 恒为 false)
+- 文档: `.env.example` 补充 `FLOOD_DB_FIRST`、`FLOOD_TRUST_PROXY`、`FLOOD_DOCS`、`FLOOD_CJK_FONT`、`SMTP_USE_TLS` 说明
+- 新增守卫: 后端读取的环境变量必须经 compose 透传、且每项引用自己的变量名; compose 引用到的变量必须在 `.env.example`
+  有说明; compose 照抄的后端默认值必须与后端一致
+
+### 全量审计修复 Phase 2(P2-2 / P2-3 / P2-4 / P2-9, 先红后绿, 见 tests/test_2026_12_regressions.py)
+- 修复: `GET /api/warning` 在订阅表受损时整体 503; 现在预警主体照常返回, `notify` 标记 `degraded: true` 且
+  `subscribers` 为 null(订阅统计不可用); `GET /api/subscribe` 只读取一次订阅表, `total` 与列表不再有错位窗口
+- 修复: `realevent_out/events.json` 是合法 JSON 但结构不对时(缺 `default`、`events` 不是数组、事件缺 `id`),
+  `/api/realevent` 等端点 500; 现在与解析失败同等对待, 改用兜底注册表 —— 仓库里仍有旧单事件产物
+  `realevent_out/realevent.json` 时退回仅含英德的单事件注册表, 否则为空表
+- 修复: `/api/predict` 在模型权重损坏/加载失败时误报 400"输入不是受支持的 5 波段 GeoTIFF"; 现在解析输入前先加载模型,
+  加载失败回 503; 输入不支持的请求仍回 400
+- 重构: `sim._bathtub` 去掉从未使用的 `z` 参数(地形始终来自 `_get_flood_model`)
+
+### 全量审计修复 Phase 3(P2-5 / P2-7: 管线可测试性与文档一致性)
+- 新增 `tests/test_pipeline_data_scripts.py`(44 项): `prep_design_storm`、`prep_return_period`、`bathtub_flood`、
+  `export_web` 由 0% 分别提到 81% / 98% / 96% / 98%; `tools/uncertainty_bands.py` 0% → 97%; 另补 `train_unet`
+  的场景级空间划分(同景瓦片不跨训练/验证集、每个大区至少留一景在训练集)与 `realevent_beijiang` 的三个遥感纯函数。
+  全部用合成数据, 不读仓库大文件、不联网
+- 重构(行为逐值不变: 同一组特征测试在重构前后均通过): `prep_return_period.py` 抽出 Gumbel 纯函数 `gumbel_fit` /
+  `gumbel_return_levels`; `export_web.py` 用上下文管理器读取 JSON 与 DTM(原写法依赖解释器回收句柄)
+- 修复: `tools/fetch_facilities.py`、`tools/unet_metrics.py` 的时间戳改用北京时间(原先取宿主机本地时间,
+  换个时区就漂移), 输出格式不变; `fetch_facilities.py` 的检索范围(BBOX 与天地图查询串)直接由 `STUDY_WS` 生成, 不再手抄
+- 修复: `tests/test_local_resources.py` 的页面清单补上 `subscription.html`(此前漏检, 打印却写"11 页"),
+  并断言清单与 `frontend/pages/` 下的页面一一对应
+- 文档: README 接口说明与实际路由分组对齐(原写"全部 26 个接口", 实际 43 个路径)、测试耗时更正(原写约 10–20 秒,
+  实测约 2 分钟)、注明 `prep_return_period` 的产物目前没有下游读取; `download_web_libs.py` 注释里的旧目录名、
+  `export_geoscene.py` 提示语里的旧字段名、`.env.example` 注释里的旧路径一并更正
+- 覆盖率: `pipeline/` + `tools/` 由 47% 提升到 63.6%(目标 60%); CI 口径(backend + 两个交付工具)92.6%
+
 ## [Unreleased] — 2026-12-19
 
 ### 前端优化(实测驱动: 无头 Edge 在 1366×768 / 390×844 / 1920×1080 三种视口下测量, 改前改后各测一轮)

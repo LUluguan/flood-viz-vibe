@@ -2,6 +2,7 @@
 """避难场所筛选与 A* 避水寻路(成本感知), 孤岛识别。
 
 2026-12 重构: 自 app.py 逐字迁出, 函数体未改; 只生成 import, 并把数据源接缝的调用写成模块属性形式。
+2026-12-25 审计 P1-3: _nearest_cell 越界返回 None, island_of 对其返回值判空(原先解包 None 即 500)。
 """
 import heapq
 import math
@@ -94,8 +95,11 @@ def _astar(blocked, start, goal, cost=None):
 
 
 def _nearest_cell(mask, r, c, max_ring=60):
-    """从 (r,c) 螺旋外扩找最近的 True 格(如最近的干燥格)。"""
+    """从 (r,c) 螺旋外扩找最近的 True 格(如最近的干燥格)。起始格越界返回 None。"""
     rows, cols = mask.shape
+    if not (0 <= r < rows and 0 <= c < cols):
+        # 负索引会在 numpy 里回绕到对边(假命中), 正越界直接 IndexError; 两者都不是"找到了格子"
+        return None
     if mask[r, c]:
         return r, c
     for ring in range(1, max_ring):
@@ -180,8 +184,10 @@ def _evacuation_build(return_period, max_routes, d):
 
     def island_of(lon, lat):
         r, c = cell_of(lon, lat)
-        rr, cc = _nearest_cell(~blocked, r, c, 40)
-        return int(lab[rr, cc]) if rr is not None else -1
+        cell = _nearest_cell(~blocked, r, c, 40)
+        if cell is None:
+            return -1    # 40 格内没有可通行陆地: 不属于任何孤岛, 也不会成为任何路径的目标
+        return int(lab[cell[0], cell[1]])
 
     sh_isl = [(sh, island_of(sh["lon"], sh["lat"])) for sh in shelters]
     # 竖向避险候选: 干燥建筑按岛分组, 每岛取最高的 8 栋(保证每个有建筑的孤岛都有候选)

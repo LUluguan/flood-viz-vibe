@@ -17,7 +17,7 @@ def main():
     """返回退出码: 0 = 要素转换成功(栅格随源文件有无); 1 = 要素转换失败(ogr2ogr 失败或不可运行)。"""
     import json
     os.makedirs(OUT, exist_ok=True)
-    # ---- 要素: 合并 5 重现期为一个要素类, 加 return_period 属性 ----
+    # ---- 要素: 合并 5 重现期为一个要素类, 加 return_yr 属性 ----
     merged = {"type": "FeatureCollection", "features": []}
     for T in RETURN_PERIODS:
         gj = os.path.join(SRC, "flood_extent_%dy.geojson" % T)
@@ -54,8 +54,8 @@ def main():
             shutil.copy2(src_tif, os.path.join(OUT, "depth_%dy.tif" % T))
             print("栅格 OK: depth_%dy.tif" % T)
     print("\n发布文件就绪 ->", OUT)
-    print("下一步: 用 ArcGIS Pro 打开 geoscene_out/extent.shp(含 return_period) 与 depth_*.tif,")
-    print("发布为 ArcGIS Online 托管要素图层(可按 return_period 查询)与影像图层,")
+    print("下一步: 用 ArcGIS Pro 打开 geoscene_out/extent.shp(含 return_yr) 与 depth_*.tif,")
+    print("发布为 ArcGIS Online 托管要素图层(可按 return_yr 查询)与影像图层,")
     print("复制服务 URL 填入 .env 的 GEOSCENE_EXTENT_URL / GEOSCENE_DEPTH_URL。")
     return 1 if failed else 0
 
