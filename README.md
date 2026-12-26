@@ -105,7 +105,7 @@ pipeline/               数据管线(按序手动执行): prep_precip → prep_r
 deploy/                 watchdog.bat(演示守护) / load_buildings.sql(PostGIS 建表)
 tools/                  工程工具(瓦片切片/不确定性带/交付同步/文档生成)
 tests/                  自动化测试(普通 assert 脚本, 兼容 pytest 与直接运行)
-docs/                   RUNTIME_CHECKLIST(部署自检) / WORKFLOW / design(设计稿)
+docs/                   RUNTIME_CHECKLIST(部署自检) / WORKFLOW
                         / media(intro-demo.mp4 作品介绍视频 + intro-demo-poster.jpg 封面)
 setup.bat / run.bat     Windows 一键安装/启动
 Dockerfile / docker-compose.yml / .dockerignore    Docker 部署
