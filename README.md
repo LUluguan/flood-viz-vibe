@@ -98,7 +98,7 @@ backend/
 frontend/
 │  pages/               11 个入口页(对外 URL 仍是 /index.html 等, 由服务端显式路由转发)
 │  assets/              本地化前端资源(Cesium 1.95 + ECharts 5.5 + common.js + common.css 设计令牌 + favicon.svg)
-│  assets/data/         前端生成数据(*_data.js / buildings_3d*.js / flood_*.js / flood_depth_*y.png)
+│  assets/data/         前端生成数据(*_data.js / buildings_3d*.js; 淹没范围与水深由接口和预渲染瓦片运行时提供)
 pipeline/               数据管线(按序手动执行): prep_precip → prep_return_period(可选, 见下) → prep_design_storm
                         → fetch_dem → bathtub_flood → load_flood_pg → export_*; UNet: train/eval/infer;
                         真实事件: realevent_beijiang(下载卫星影像→UNet→水位反演→导出)

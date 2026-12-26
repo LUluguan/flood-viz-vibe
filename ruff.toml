@@ -1,0 +1,10 @@
+# Ruff 规则集的唯一来源: 本地 `ruff check` 与 .github/workflows/ci.yml 的 "Ruff" 步骤读的都是这一份。
+#
+# 2026-12-25 审计 P2-9: 此前 CI 只用命令行 --select 选规则、仓库没有配置文件, 本地 `ruff check` 的默认规则
+# 会多报一百多条风格项(其中 E402 有很大一部分是 proj_fix 必须先于 rasterio 导入的合理写法), 本地与 CI 的口径对不上。
+# 这里只收会在运行期出错的规则: 语法错误 / 未定义名 / 重复定义 / 未使用的导入与变量; 不批量整改历史风格问题。
+#
+# CI 的 ruff 步骤不得再用 --select 另起一份规则集:
+#   tests/test_delivery_regressions.py::test_ruff_rules_have_a_single_source_of_truth 会拦下这种分叉。
+[lint]
+select = ["E9", "F63", "F7", "F82", "F81", "F401", "F811", "F841"]

@@ -48,21 +48,30 @@ jobs:
       - name: Check dependency consistency
         run: python -m pip check > pip-check.txt
       - name: Ruff (syntax and pyflakes)
-        # 2026-12 分层: 服务层在 backend/floodviz(包), 根 app.py 仅兼容转发; 整目录纳入, 新增模块自动覆盖
+        # 2026-12 分层: 服务层在 backend/floodviz(包), 根 app.py 仅兼容转发; 整目录纳入, 新增模块自动覆盖。
+        # 规则集只在 ruff.toml 定义一处(本地 `ruff check` 读的是同一份), 这里不再用 --select 另起一份
         run: >-
-          python -m ruff check --select E9,F63,F7,F82,F81,F401,F811,F841
+          python -m ruff check
           app.py backend/ pipeline/ tools/ tests/
       # Delivery builders run only through tmp_path fixtures, never rewrite the old package/copy.
-      - name: Offline tests and first-party coverage gate
+      - name: Offline tests and first-party coverage collection
         env:
           PYTHONPATH: ${{ github.workspace }}
           FLOOD_DATA_DIR: ${{ runner.temp }}/flood-state
-        # backend/ 整包计入覆盖率分母: 漏掉意味着迁出的代码从门槛里消失
+        # backend/ 整包计入覆盖率分母: 漏掉意味着迁出的代码从门槛里消失。
+        # pipeline/ 与 tools/ 一并采集(此前完全不在门槛里, 9 个脚本 0% 也没人发现);
+        # 门槛在下一步分口径各设一次, 测试只跑这一遍。
         run: >-
           python -m pytest -q -m "not network" --junitxml=pytest-report.xml
-          --cov=backend --cov=tools.sync_delivery --cov=tools.package_delivery
+          --cov=backend --cov=pipeline --cov=tools
           --cov-report=term-missing --cov-report=xml:coverage.xml --cov-report=html
-          --cov-fail-under=80
+      - name: Coverage gates (backend + delivery tools 80%, pipeline + tools 60%)
+        run: >-
+          python -m coverage report --fail-under=80
+          --include="backend/*,tools/sync_delivery.py,tools/package_delivery.py"
+          &&
+          python -m coverage report --fail-under=60
+          --include="pipeline/*,tools/*"
       - name: Bandit (medium and high findings block)
         if: ${{ !cancelled() }}
         run: >-

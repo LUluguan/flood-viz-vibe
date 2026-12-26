@@ -200,3 +200,61 @@ def test_sample_gallery_images_are_lazy_and_sized(name):
 def test_every_img_tag_has_alt(page):
     missing = [t[:70] for t in re.findall(r"<img\b[^>]*>", _source(page)) if "alt=" not in t]
     assert not missing, f"{page.name} 有 <img> 缺少 alt: {missing}"
+
+
+# fetch(...).then(function(r) { return r.json(); }) 与 .then(r => r.json()): 不检查 r.ok 就解析响应体,
+# 4xx/5xx 的错误体会被当成正常数据(2026-12-25 审计 P2-8: index.html 13 处、登录页与移动页各 1 处)。取 JSON 一律走 FLOOD.getJSON。
+# 回调形参不限定叫 r(function(resp) { return resp.json(); }) 也要认出来, 否则换个变量名就绕过了守卫。
+UNCHECKED_JSON = re.compile(
+    r"fetch\([^;]*?\)\s*\.then\(\s*(?:function\s*\(\s*(\w+)\s*\)\s*\{\s*return\s+\1\s*\.\s*json\s*\(\s*\)\s*;?\s*\}"
+    r"|\(\s*(\w+)\s*\)\s*=>\s*\2\s*\.\s*json\s*\(\s*\)"
+    r"|(\w+)\s*=>\s*\3\s*\.\s*json\s*\(\s*\))")
+
+
+@pytest.mark.parametrize("snippet", [
+    "fetch('/api/x').then(function(r) { return r.json(); }).then(function(d) {});",
+    "fetch('/api/x')\n  .then(function(r) { return r.json(); })",
+    "fetch('/api/x', { method: 'POST', headers: { 'Content-Type': 'application/json' },\n"
+    "  body: JSON.stringify({ q: 1 }) }).then(function(r) { return r.json(); })",
+    "fetch('/api/x').then(function(resp) { return resp.json(); })",
+    "fetch('/api/x').then((r) => r.json())",
+    "fetch('/api/x').then(r => r.json())",
+])
+def test_unchecked_json_guard_recognises_every_spelling(snippet):
+    assert UNCHECKED_JSON.search(snippet), "守卫应当认出这种不检查状态就解析 JSON 的写法"
+
+
+@pytest.mark.parametrize("snippet", [
+    "fetch('/api/x').then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })",
+    "fetch('/api/x').then(function(r) { return r.text(); })",
+    "FLOOD.getJSON('/api/x').then(function(d) { return d.json(); })",
+])
+def test_unchecked_json_guard_ignores_checked_calls(snippet):
+    assert not UNCHECKED_JSON.search(snippet), "守卫不得误伤已检查 r.ok 的调用"
+
+
+@pytest.mark.parametrize("page", PAGES, ids=lambda p: p.name)
+def test_pages_never_parse_json_without_checking_the_status(page):
+    hit = UNCHECKED_JSON.search(_source(page))
+    assert not hit, f"{page.name} 不检查 r.ok 就解析 JSON, 请改用 FLOOD.getJSON: {hit.group(0)[:90]!r}"
+
+
+def test_index_evacuation_drops_stale_responses():
+    """疏散分析连点时先发后到的响应会覆盖后发先到的结果: 响应处理、失败处理、受影响设施追加三处都必须先判过期,
+    清空结果时必须先作废在途请求。"""
+    src = (ROOT / "frontend/pages/index.html").read_text(encoding="utf-8")
+    stale = "if (!evacReq.isLatest(token)) return;"
+    request = re.search(r"FLOOD\.getJSON\('/api/evacuation\?return_period=' \+ T\)\.then\(function\s*\(ev\)\s*\{", src)
+    assert request, "index.html 的疏散请求应经 FLOOD.getJSON 发出"
+
+    def first_statement(after):
+        return src[after:after + 160].lstrip()
+
+    assert first_statement(request.end()).startswith(stale), "疏散响应须先判过期(先发后到的响应不得覆盖最新结果)"
+    assets = re.search(r"fj\('/api/critical_assets\?return_period=' \+ T\)\.then\(function\s*\(ca\)\s*\{", src)
+    assert assets and assets.start() > request.start(), "疏散结果之后会追加受影响的关键设施"
+    assert first_statement(assets.end()).startswith(stale), "受影响设施追加前须先判过期"
+    failure = src.index(".catch(function(e) {", request.end())
+    assert first_statement(failure + len(".catch(function(e) {")).startswith(stale), "疏散失败的提示也须先判过期"
+    clear = re.search(r"function clearEvac\(\)\s*\{", src)
+    assert clear and first_statement(clear.end()).startswith("evacReq.invalidate();"), "clearEvac() 必须先作废在途的疏散请求"

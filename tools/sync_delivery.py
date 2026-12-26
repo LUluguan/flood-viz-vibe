@@ -22,7 +22,7 @@ MANIFEST_NAME = "MANIFEST.sha256"
 # Explicit scopes. Root *.py includes new first-party modules before commit.
 FILES = frozenset({
     "README.md", "CHANGELOG.md", "LICENSE", "Dockerfile", "docker-compose.yml",
-    ".dockerignore", ".gitignore", ".gitattributes", ".env.example", "pytest.ini",
+    ".dockerignore", ".gitignore", ".gitattributes", ".env.example", "pytest.ini", "ruff.toml",
     "setup.bat", "run.bat", "realevent_events.json", "gz_tower_buildings.geojson",
     ".github/workflows/ci.yml",
 })

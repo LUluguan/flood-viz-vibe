@@ -12,18 +12,44 @@
 
   // fetch JSON + r.ok 检查(旧版裸 fetch().then(json) 遇 4xx/5xx 会静默解析错误体)
   // + 15s AbortController 超时: 断网/服务挂起时快速失败, 不无限等待
-  function getJSON(url, timeoutMs) {
+  // opts(也可直接作第二个参数): 交给 fetch 的其它选项(如请求头、method、body)。
+  // 注意: 超时用的 signal 会覆盖 opts 里传入的 signal。
+  // 4xx/5xx: 服务端 JSON 错误体里的 error 是给用户看的说明("无 100 年水深栅格"等), 原样带进 Error 并标记
+  // serverMessage, 页面在 catch 里直接展示; 解析不出说明时退回 "HTTP <状态码> <url>"。
+  // 两类错误都带 httpStatus, 调用方据此区分"服务端返回了错误"与网络失败。
+  function getJSON(url, timeoutMs, opts) {
+    if (timeoutMs && typeof timeoutMs === "object") { opts = timeoutMs; timeoutMs = undefined; }
     var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 15000) : null;
-    return fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function (r) {
+    var init = Object.assign({}, opts || {});
+    if (ctrl) init.signal = ctrl.signal;
+    return fetch(url, (ctrl || opts) ? init : undefined).then(function (r) {
       clearTimeout(timer);
-      if (!r.ok) throw new Error("HTTP " + r.status + " " + url);
-      return r.json();
+      if (r.ok) return r.json();
+      return r.json().catch(function () { return null; }).then(function (body) {
+        var msg = body && typeof body.error === "string" && body.error;
+        var err = new Error(msg || "HTTP " + r.status + " " + url);
+        err.httpStatus = r.status;
+        if (msg) err.serverMessage = true;
+        throw err;
+      });
     }).catch(function (e) {
       clearTimeout(timer);
       if (e && e.name === "AbortError") throw new Error("请求超时: " + url);
       throw e;
     });
+  }
+
+  // "只认最后一次请求": 同一操作的多次并发请求里, 先发后到的响应不得覆盖后发先到的结果(连点、切换参数时会发生)。
+  // 用法: var guard = FLOOD.latestRequest(); var token = guard.begin(); ... .then(function (d) { if (!guard.isLatest(token)) return; ... })
+  // 作废在途请求(切换模式、清空结果)时调用 guard.invalidate()。
+  function latestRequest() {
+    var current = 0;
+    return {
+      begin: function () { current += 1; return current; },
+      isLatest: function (token) { return token === current; },
+      invalidate: function () { current += 1; }
+    };
   }
 
   // 分级预警(与大屏/三维场景同一阈值: 城区淹没面积 0.6/1.0/1.3/1.6 km²)
@@ -208,6 +234,7 @@
   global.FLOOD = {
     CFG: CFG,
     getJSON: getJSON,
+    latestRequest: latestRequest,
     esc: esc,
     beginBusy: beginBusy,
     endBusy: endBusy,

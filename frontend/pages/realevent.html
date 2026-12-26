@@ -205,23 +205,24 @@
       document.getElementById('p1').src = REAL_BASE + (R.assets ? R.assets.truecolor : 'truecolor.png');
       document.getElementById('p2').src = REAL_BASE + (R.assets ? R.assets.mask : 'flood_mask.png');
       document.getElementById('p3').src = REAL_BASE + (R.assets ? R.assets.depth : 'depth.png');
-      document.getElementById('wbox').innerHTML = R.water_level_m + '<small>③水位W(m)</small>';
+      // R 来自 realevent_out/<事件>/realevent.json: 字段进 innerHTML 前一律转义
+      document.getElementById('wbox').innerHTML = FLOOD.esc(R.water_level_m) + '<small>③水位W(m)</small>';
       document.getElementById('stats').innerHTML =
-        '<div class="stat"><span class="k">反演水面高程 W</span><span class="v">' + R.water_level_m + ' m</span></div>' +
-        '<div class="stat"><span class="k">淹没面积</span><span class="v">' + R.flooded_area_km2 + ' km²</span></div>' +
-        '<div class="stat"><span class="k">平均水深</span><span class="v">' + R.mean_depth_m + ' m</span></div>' +
-        '<div class="stat"><span class="k">最大水深</span><span class="v">' + R.max_depth_m + ' m</span></div>' +
-        '<div class="stat"><span class="k">UNet vs SAR 一致</span><span class="v">IoU ' + R.unet_sar_iou + '</span></div>' +
-        '<div class="stat"><span class="k">可靠性</span><span class="v">' + R.reliability + '</span></div>';
+        '<div class="stat"><span class="k">反演水面高程 W</span><span class="v">' + FLOOD.esc(R.water_level_m) + ' m</span></div>' +
+        '<div class="stat"><span class="k">淹没面积</span><span class="v">' + FLOOD.esc(R.flooded_area_km2) + ' km²</span></div>' +
+        '<div class="stat"><span class="k">平均水深</span><span class="v">' + FLOOD.esc(R.mean_depth_m) + ' m</span></div>' +
+        '<div class="stat"><span class="k">最大水深</span><span class="v">' + FLOOD.esc(R.max_depth_m) + ' m</span></div>' +
+        '<div class="stat"><span class="k">UNet vs SAR 一致</span><span class="v">IoU ' + FLOOD.esc(R.unet_sar_iou) + '</span></div>' +
+        '<div class="stat"><span class="k">可靠性</span><span class="v">' + FLOOD.esc(R.reliability) + '</span></div>';
       document.getElementById('compare').innerHTML =
         '<b>UNet 在水深模拟中的作用</b><br/>' +
-        '真实卫星影像(' + R.flood_image + ' + ' + R.optical_image + ') → ' +
+        '真实卫星影像(' + FLOOD.esc(R.flood_image) + ' + ' + FLOOD.esc(R.optical_image) + ') → ' +
         '<span style="color:#4fc3f7">UNet 提取淹没范围</span> → ' +
         '边界水位反演得真实水面高程 W → 水深 D = max(0, W−DEM)。<br/>' +
         '对比浴缸法(假设降雨体积注水)，UNet 直接由影像得到真实水位，无需水文假设。';
       document.getElementById('note').innerHTML =
-        '方法：' + R.method + '。<br/>验证：' + R.validation +
-        '。<br/>影像：' + R.flood_image + ' 与 ' + R.baseline_image +
+        '方法：' + FLOOD.esc(R.method) + '。<br/>验证：' + FLOOD.esc(R.validation) +
+        '。<br/>影像：' + FLOOD.esc(R.flood_image) + ' 与 ' + FLOOD.esc(R.baseline_image) +
         '（Sentinel-1 RTC，EPSG:32649，10m）。' +
         '说明：本页水深由 UNet 掩膜经水位反演得到，供演示，非工程依据。';
     }

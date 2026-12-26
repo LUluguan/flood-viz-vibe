@@ -234,3 +234,103 @@ def test_every_icon_used_by_pages_exists():
     names = sorted({n for page in PAGES for pair in re.findall(r'data-ico="([a-z-]+)"|FLOOD\.icon\("([a-z-]+)"', page.read_text(encoding="utf-8")) for n in pair if n})
     _run_node("const FLOOD = loadFLOOD({}); const missing = " + json.dumps(names) +
               ".filter((n) => !FLOOD.icon(n));\nassert.deepStrictEqual(missing, [], 'pages reference unknown icon names: ' + missing.join(', '));")
+
+
+# ---------------- getJSON: 全站统一的"取 JSON + 检查 r.ok"入口(2026-12-25 审计 P2-8) ----------------
+_RESPOND = r"""
+function withFetch(handler) { return loadFLOOD({ fetch: handler }); }
+function jsonResponse(status, body) {
+  return { ok: status < 400, status: status, json: function () { return Promise.resolve(body); } };
+}
+"""
+
+
+def test_getjson_surfaces_the_server_error_message_on_http_errors():
+    """4xx/5xx 时服务端的 JSON 错误体里是给用户看的说明("无 100 年水深栅格"等)。页面原先用裸 fetch().then(json)
+    再判断 d.error, 能把这句话显示出来; getJSON 抛的却是 "HTTP 404 <url>" —— 页面迁到 getJSON 后提示会退化成一串状态码。"""
+    _run_node(_RESPOND + """
+const FLOOD = withFetch(() => Promise.resolve(jsonResponse(404, { error: '无 100 年水深栅格' })));
+await assert.rejects(FLOOD.getJSON('/api/evacuation?return_period=100'),
+  (e) => e.message === '无 100 年水深栅格' && e.httpStatus === 404 && e.serverMessage === true,
+  'the server message is surfaced, the HTTP status is attached, and serverMessage marks errors whose text is safe to show as-is');
+""")
+
+
+def test_getjson_falls_back_to_the_status_line_without_a_usable_message():
+    """错误体解析不出 JSON、或没有非空字符串的 error 字段时, 退回 "HTTP <状态码> <url>", 不吞掉失败;
+    这类错误不是服务端给的说明(如反代返回的 HTML 错误页), 不带 serverMessage。"""
+    _run_node(_RESPOND + """
+const bodies = [
+  { json: function () { return Promise.reject(new SyntaxError('<')); } },
+  { json: function () { return Promise.resolve({}); } },
+  { json: function () { return Promise.resolve({ error: { detail: 'x' } }); } },
+  { json: function () { return Promise.resolve({ error: '' }); } }
+];
+for (const body of bodies) {
+  const FLOOD = withFetch(() => Promise.resolve(Object.assign({ ok: false, status: 502 }, body)));
+  await assert.rejects(FLOOD.getJSON('/api/x'), (e) => e.message === 'HTTP 502 /api/x' && e.httpStatus === 502 && !e.serverMessage);
+}
+""")
+
+
+def test_getjson_passes_request_options_and_keeps_the_abort_signal():
+    """/api/auth/me 这类请求要带请求头: getJSON 的选项(可作第二个参数)原样交给 fetch, 同时不丢超时用的 signal。"""
+    _run_node(_RESPOND + """
+const calls = [];
+const FLOOD = withFetch((url, init) => { calls.push([url, init]); return Promise.resolve(jsonResponse(200, { role: 'admin' })); });
+const data = await FLOOD.getJSON('/api/auth/me', { headers: { 'x-auth-token': 't0' } });
+assert.deepStrictEqual(plain(data), { role: 'admin' });
+assert.strictEqual(calls[0][1].headers['x-auth-token'], 't0', 'custom headers must reach fetch');
+assert.ok(calls[0][1].signal, 'the abort signal must survive alongside options');
+await FLOOD.getJSON('/api/auth/me', 1000, { headers: { 'x-auth-token': 't1' } });
+assert.strictEqual(calls[1][1].headers['x-auth-token'], 't1', 'timeout and options can be given together');
+assert.ok(calls[1][1].signal);
+""")
+
+
+def test_getjson_still_times_out_and_reports_it():
+    """回归保护: 超时(默认 15s, 可指定)仍然生效, 以"请求超时"报错, 而不是无限等待。"""
+    _run_node("""
+const FLOOD = loadFLOOD({ fetch: function (url, init) {
+  return new Promise(function (resolve, reject) {
+    init.signal.addEventListener('abort', function () { const e = new Error('aborted'); e.name = 'AbortError'; reject(e); });
+  });
+} });
+await assert.rejects(FLOOD.getJSON('/slow', 5), (e) => e.message === '请求超时: /slow');
+""")
+
+
+# ---------------- latestRequest: "只认最后一次请求"(2026-12-25 审计 Phase 4) ----------------
+def test_latest_request_only_the_newest_token_is_current():
+    """begin() 发令牌, 只有最新令牌 isLatest(); invalidate()(切换模式/清空结果)让在途响应全部过期; 各守卫互不影响。"""
+    _run_node("""
+const FLOOD = loadFLOOD({});
+const g = FLOOD.latestRequest();
+const a = g.begin(), b = g.begin();
+assert.strictEqual(g.isLatest(a), false, 'an older token is stale once a newer request began');
+assert.strictEqual(g.isLatest(b), true);
+g.invalidate();
+assert.strictEqual(g.isLatest(b), false, 'invalidating drops every in-flight response');
+const other = FLOOD.latestRequest();
+const c = other.begin();
+assert.strictEqual(g.isLatest(c), false, 'tokens from another guard never count as current here');
+assert.strictEqual(other.isLatest(c), true, 'and invalidating one guard leaves another untouched');
+""")
+
+
+def test_latest_request_drops_a_stale_response_that_arrives_last():
+    """疏散分析连点的竞争: 先发的请求后到, 不得覆盖后发先到的结果 —— 与页面里 stormSeq / onlineSeq 同一思路。"""
+    _run_node(_RESPOND + """
+const pending = [];
+const FLOOD = withFetch((url) => new Promise((resolve) => pending.push(() => resolve(jsonResponse(200, { id: url })))));
+const guard = FLOOD.latestRequest();
+const applied = [];
+function run(id) {
+  const token = guard.begin();
+  return FLOOD.getJSON(id).then((d) => { if (guard.isLatest(token)) applied.push(d.id); });
+}
+const first = run('first'), second = run('second');
+pending[1](); await second;          // 后发的先到
+pending[0](); await first;           // 先发的后到
+assert.deepStrictEqual(applied, ['second'], 'only the newest request may apply its result');
+""")

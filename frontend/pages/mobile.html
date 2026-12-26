@@ -244,16 +244,20 @@
         el('msg').className = 'bad'; el('msg').textContent = '请先定位或填写位置描述'; return;
       }
       var btn = el('submit'); btn.disabled = true;
-      fetch('/api/report', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      // 带照片的提交在移动网络上可能较慢: 给 60s, 不沿用 getJSON 默认的 15s
+      FLOOD.getJSON('/api/report', 60000, { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lon: curLon, lat: curLat, location_text: loc, category: el('category').value,
                                 depth_est: el('depth').value, desc: el('desc').value, image: imgData }) })
-        .then(function(r) { return r.json(); }).then(function(d) {
+        .then(function(d) {
           btn.disabled = false;
           if (d.error) { el('msg').className = 'bad'; el('msg').innerHTML = FLOOD.icon('alert') + ' ' + FLOOD.esc(d.error); return; }
           el('msg').className = 'ok'; el('msg').innerHTML = FLOOD.icon('check') + ' 报汛提交成功(编号 ' + FLOOD.esc(d.id) + '), 等待核实';
           el('desc').value = ''; imgData = null; el('imgPrev').style.display = 'none';
           loadReports();
-        }).catch(function(e) { btn.disabled = false; el('msg').className = 'bad'; el('msg').innerHTML = FLOOD.icon('alert') + ' 提交失败'; });
+        }).catch(function(e) {   // 服务端给出的校验说明(如位置描述过长)照原样显示; 其它失败(网络、非 JSON 的错误页)只说"提交失败"
+          btn.disabled = false; el('msg').className = 'bad';
+          el('msg').innerHTML = FLOOD.icon('alert') + ' ' + ((e && e.serverMessage) ? FLOOD.esc(e.message) : '提交失败');
+        });
     };
 
     // ---- 报汛列表 ----

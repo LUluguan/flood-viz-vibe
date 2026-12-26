@@ -39,7 +39,7 @@ def cell_area_m2(transform, lat=CELL_LAT):
         abs(transform.e) * M_PER_DEG_LAT)
 
 
-# ===== 水深分级直方分界(唯一权威; depth_hist/export_dashboard 共用, 下缘=淹没阈值) =====
+# ===== 水深分级直方分界(唯一权威; /api/depth_hist 使用, 下缘=淹没阈值) =====
 DEPTH_BINS = ((DEPTH_THRESH, 0.5), (0.5, 1.0), (1.0, 2.0), (2.0, 3.0), (3.0, 5.0), (5.0, 1e9))
 
 # ===== 广州市暴雨强度公式(中心城区/一区, 2022-12 版; 对标§四4 设计暴雨标准化) =====

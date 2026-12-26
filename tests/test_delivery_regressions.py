@@ -5,9 +5,11 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
+import tomllib
 import zipfile
 
 import pytest
@@ -363,11 +365,30 @@ def test_dependency_layers_and_ci_gate():
     assert set(ci["jobs"]["test"]["strategy"]["matrix"]["os"]) == {"windows-latest", "ubuntu-latest"}
     steps = ci["jobs"]["test"]["steps"]
     commands = "\n".join(str(step.get("run", "")) for step in steps)
-    assert "--cov=backend" in commands and "--cov-fail-under=80" in commands
+    # 一次采集、两道门槛: backend + 两个交付工具 >= 80%; pipeline + tools >= 60%(2026-12-25 审计 P2-5 / P2-9:
+    # 管线此前完全不在覆盖率门槛里, 9 个脚本 0% 也没人发现)。测试只跑一遍, 门槛用 coverage report 分口径各设一次。
+    assert all(flag in commands for flag in ("--cov=backend", "--cov=pipeline", "--cov=tools")), commands
+    # 口径与门槛必须成对: 两个数字对调、或 --include 配错, 同样要拦下
+    assert re.findall(r"coverage report --fail-under=(\d+)\s+--include=\"([^\"]+)\"", commands) == [
+        ("80", "backend/*,tools/sync_delivery.py,tools/package_delivery.py"), ("60", "pipeline/*,tools/*")], commands
     assert "bandit" in commands and "pip_audit" in commands and "pip check" in commands
     assert commands.index("-r requirements-cpu.txt") < commands.index("-r requirements-dev.txt")
     assert "secrets." not in json.dumps(ci)
     assert "schedule" not in ci.get("on", ci.get(True, {}))
+
+
+def test_ruff_rules_have_a_single_source_of_truth():
+    """2026-12-25 审计 P2-9: ruff 规则集只定义在 ruff.toml 一处, 本地 `ruff check` 与 CI 读同一份配置。
+    此前 CI 只用命令行 --select 选规则、仓库没有配置文件, 本地默认规则会多报一百多条风格项而 CI 全绿, 两边口径对不上。"""
+    ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    ruff_steps = [str(step.get("run", "")) for step in ci["jobs"]["test"]["steps"]
+                  if step.get("name", "").startswith("Ruff")]
+    assert len(ruff_steps) == 1, "CI 应当只有一个 ruff 步骤"
+    assert "ruff check" in ruff_steps[0] and "backend/" in ruff_steps[0], ruff_steps[0]
+    assert "--select" not in ruff_steps[0], "CI 的 ruff 步骤不得再用 --select 另起一份规则集, 应直接读 ruff.toml"
+    local = tomllib.loads((ROOT / "ruff.toml").read_text(encoding="utf-8"))["lint"]["select"]
+    # 只收会在运行期出错的规则: 语法错误 / 未定义名 / 重复定义 / 未使用的导入与变量
+    assert {"E9", "F63", "F7", "F82", "F81", "F401", "F811", "F841"} <= set(local), local
 
 
 def test_ci_lists_cover_every_backend_module():

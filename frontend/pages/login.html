@@ -90,14 +90,17 @@
       if (!u || !p) { err.textContent = '请输入用户名与密码'; return; }
       var btn = document.getElementById('btn');
       btn.disabled = true; err.textContent = '';
-      fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: u, password: p }) }).then(function(r) { return r.json(); }).then(function(d) {
+      FLOOD.getJSON('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: u, password: p }) }).then(function(d) {
         btn.disabled = false;
         if (d.error) { err.innerHTML = FLOOD.icon('alert') + ' ' + FLOOD.esc(d.error); return; }
         localStorage.setItem('flood_token', d.token);
         localStorage.setItem('flood_user', JSON.stringify({ username: d.username, role: d.role }));
         location.href = 'welcome.html';
-      }).catch(function(e) { btn.disabled = false; err.innerHTML = FLOOD.icon('alert') + ' 请求失败: ' + FLOOD.esc((e && e.message) || e); });
+      }).catch(function(e) {   // 服务端给出的说明(口令错误/限流)照原样显示; 其它失败才加"请求失败"前缀
+        btn.disabled = false;
+        err.innerHTML = FLOOD.icon('alert') + ' ' + ((e && e.serverMessage) ? '' : '请求失败: ') + FLOOD.esc((e && e.message) || e);
+      });
     }
     document.getElementById('btn').onclick = doLogin;
     document.getElementById('password').addEventListener('keydown', function(ev) { if (ev.key === 'Enter') doLogin(); });

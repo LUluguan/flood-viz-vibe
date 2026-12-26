@@ -196,9 +196,9 @@
         var pop = im.affected_population >= 10000 ?
           (im.affected_population / 10000).toFixed(1) + ' 万人' : im.affected_population + ' 人';
         box.innerHTML =
-          kpi('受影响建筑', im.affected_buildings + ' / ' + im.buildings_total + ' 栋') +
-          kpi('受影响人口(估)', '约 ' + pop) +
-          kpi('直接经济损失(估)', '≈ ' + loss, true);
+          kpi('受影响建筑', FLOOD.esc(im.affected_buildings) + ' / ' + FLOOD.esc(im.buildings_total) + ' 栋') +
+          kpi('受影响人口(估)', '约 ' + FLOOD.esc(pop)) +
+          kpi('直接经济损失(估)', '≈ ' + FLOOD.esc(loss), true);
       }).catch(function() {});
     }
 

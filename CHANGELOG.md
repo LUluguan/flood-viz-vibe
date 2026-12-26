@@ -39,6 +39,25 @@
   `export_geoscene.py` 提示语里的旧字段名、`.env.example` 注释里的旧路径一并更正
 - 覆盖率: `pipeline/` + `tools/` 由 47% 提升到 63.6%(目标 60%); CI 口径(backend + 两个交付工具)92.6%
 
+### 全量审计修复 Phase 4(维护性清理、前端转义与工程化; P2-6 / P2-8 / P2-9)
+- 前端: 页面里 15 处"不检查 `r.ok` 就解析 JSON"的 `fetch` 全部改走 `FLOOD.getJSON`(`index.html` 13 处、登录页、
+  移动端报汛提交各 1 处)。`getJSON` 在 4xx/5xx 时带出服务端 JSON 错误体里的说明并附 `httpStatus`(原先只抛状态码,
+  迁移后用户看到的仍是"无 100 年水深栅格"这类原文), 支持请求头等选项; 问答与带照片的报汛提交放宽到 60 秒
+  (后端大模型单轮最长 25 秒, 默认的 15 秒会掐断合法的慢回答)
+- 前端: 新增 `FLOOD.latestRequest()`, 疏散分析丢弃过期响应 —— 连点或切换情景时, 先发后到的结果不再覆盖最新结果,
+  清空结果时作废在途请求(与暴雨演进、在线模拟的序号保护同一思路)
+- 前端: 真实事件面板、疏散清单、受影响设施、样本卡、大屏影响条里来自接口/数据文件的字段, 进 `innerHTML` 前一律转义
+- 清理: 删除无任何引用的前端生成数据 `flood_extent.js`、`flood_scenarios.js`、`dashboard_data.js`、
+  `flood_depth_*y.png`(共约 670KB, 消费页 `flood.html` 已于 2026-12 删除), 以及只产出无引用文件的
+  `pipeline/export_dashboard.py`; `export_web.py` 只产出主页在用的 `buildings_3d.js`
+- 工程化: 新增 `ruff.toml` 作为 ruff 规则集的唯一来源, 本地 `ruff check` 与 CI 读同一份配置(CI 不再用 `--select`
+  另起一份; 本地不带参数的 `ruff check` 原先会多报 177 条风格项), 由 `tests/test_delivery_regressions.py` 守住不分叉;
+  CI 覆盖率改为一次采集、两道门槛(backend + 两个交付工具 >= 80%, `pipeline` + `tools` >= 60%), 测试只跑一遍
+- 新增守卫: 页面不得再出现未检查状态就解析 JSON 的写法(回调形参叫什么名字都认得出); 疏散分析的响应、失败处理、
+  受影响设施追加三处都必须先判过期; `common.js` 的 `getJSON` / `latestRequest` 有 6 条 node 行为测试
+  (此前 `getJSON` 没有任何行为测试)
+- 未做: 引入 mypy / pyright —— 属新增依赖, 计划写明需单独批准
+
 ## [Unreleased] — 2026-12-19
 
 ### 前端优化(实测驱动: 无头 Edge 在 1366×768 / 390×844 / 1920×1080 三种视口下测量, 改前改后各测一轮)

@@ -856,9 +856,11 @@
     function loadRealExtent() {
       realEntities.forEach(function(e) { viewer.entities.remove(e); });
       realEntities = [];
-      fetch('/api/realevent_extent?event=' + curEventId).then(function(r) { return r.json(); }).then(function(fc) {
+      FLOOD.getJSON('/api/realevent_extent?event=' + curEventId).then(function(fc) {
         (fc.features || []).forEach(function(f) { addRealWater(f.geometry.coordinates[0]); });
-      }).catch(function() {
+      }).catch(function(e) {
+        // 接口返回了错误(数据缺失/未知事件): 不画, 与迁移前一致; 只有网络失败才用事件档案里的范围框兜底
+        if (e && e.httpStatus) return;
         var fb = (REAL && (REAL.flood_bbox || REAL.bbox)) || [113.357, 24.127, 113.483, 24.253];
         addRealWater([[fb[0], fb[1]], [fb[2], fb[1]], [fb[2], fb[3]], [fb[0], fb[3]]]);
       });
@@ -870,27 +872,28 @@
       document.getElementById('pipeImg3').src = REAL_BASE + (REAL.assets ? REAL.assets.depth : 'depth.png');
     }
     function renderRealPanel() {
-      document.getElementById('rwbox').innerHTML = REAL.water_level_m + '<small>水位W(m)</small>';
+      // REAL 来自 realevent_out/<事件>/realevent.json: 字段进 innerHTML 前一律转义
+      document.getElementById('rwbox').innerHTML = FLOOD.esc(REAL.water_level_m) + '<small>水位W(m)</small>';
       if (!document.getElementById('realSection').classList.contains('hidden')) {
         renderPipeImgs();
       }
       document.getElementById('rstats').innerHTML =
-        '<div class="stat"><span class="k">事件</span><span class="v" style="max-width:170px;text-align:right">' + REAL.event + '</span></div>' +
-        '<div class="stat"><span class="k">反演水位 W</span><span class="v">' + REAL.water_level_m + ' m</span></div>' +
-        '<div class="stat"><span class="k">淹没面积</span><span class="v">' + REAL.flooded_area_km2 + ' km²</span></div>' +
-        '<div class="stat"><span class="k">平均水深</span><span class="v">' + REAL.mean_depth_m + ' m</span></div>' +
-        '<div class="stat"><span class="k">最大水深(岸侧)</span><span class="v">' + REAL.max_depth_m + ' m</span></div>' +
-        '<div class="stat"><span class="k">UNet vs SAR</span><span class="v">IoU ' + REAL.unet_sar_iou + '</span></div>' +
-        '<div class="stat"><span class="k">可靠性</span><span class="v">' + REAL.reliability + '</span></div>';
+        '<div class="stat"><span class="k">事件</span><span class="v" style="max-width:170px;text-align:right">' + FLOOD.esc(REAL.event) + '</span></div>' +
+        '<div class="stat"><span class="k">反演水位 W</span><span class="v">' + FLOOD.esc(REAL.water_level_m) + ' m</span></div>' +
+        '<div class="stat"><span class="k">淹没面积</span><span class="v">' + FLOOD.esc(REAL.flooded_area_km2) + ' km²</span></div>' +
+        '<div class="stat"><span class="k">平均水深</span><span class="v">' + FLOOD.esc(REAL.mean_depth_m) + ' m</span></div>' +
+        '<div class="stat"><span class="k">最大水深(岸侧)</span><span class="v">' + FLOOD.esc(REAL.max_depth_m) + ' m</span></div>' +
+        '<div class="stat"><span class="k">UNet vs SAR</span><span class="v">IoU ' + FLOOD.esc(REAL.unet_sar_iou) + '</span></div>' +
+        '<div class="stat"><span class="k">可靠性</span><span class="v">' + FLOOD.esc(REAL.reliability) + '</span></div>';
       document.getElementById('rcompare').innerHTML =
-        '<b>UNet 在水深模拟中的作用</b><br/>真实卫星影像(' + REAL.flood_image + ' + ' + REAL.optical_image + ') → ' +
+        '<b>UNet 在水深模拟中的作用</b><br/>真实卫星影像(' + FLOOD.esc(REAL.flood_image) + ' + ' + FLOOD.esc(REAL.optical_image) + ') → ' +
         '<span style="color:#4fc3f7">UNet 提取淹没范围</span> → 边界水位反演得真实水面高程 W → 水深 D = max(0, W−DEM)。' +
         '对比浴缸法(假设体积注水)，UNet 直接由影像得到真实水位。';
     }
     var realLayersDirty = true;   // 真实事件图层懒加载: 首次进入真实模式才下载 6 张 PNG(~2.9MB)
     function switchEvent(id) {
       curEventId = id;
-      fetch('/api/realevent/' + id).then(function(r) { return r.json(); }).then(function(meta) {
+      FLOOD.getJSON('/api/realevent/' + id).then(function(meta) {
         REAL = meta;
         REAL_BASE = meta.dir ? 'realevent_out/' + meta.dir.split('/').pop() + '/' : 'realevent_out/';
         if (!document.getElementById('realSection').classList.contains('hidden')) {
@@ -1150,7 +1153,7 @@
     }
 
     function fetchZones(T) {
-      fetch('/api/zone_flood?return_period=' + T).then(function(r) { return r.json(); }).then(function(d) {
+      FLOOD.getJSON('/api/zone_flood?return_period=' + T).then(function(d) {
         if (d && d.zones && d.zones.length === 9) updateZones(d.zones);
       }).catch(function() { /* 失败保留上一次占比 */ });
     }
@@ -1165,12 +1168,12 @@
         (im.estimated_loss_wan >= 10000 ? (im.estimated_loss_wan / 10000).toFixed(1) + ' 亿元' : Math.round(im.estimated_loss_wan) + ' 万元') : '--';
       var el = document.getElementById('impactRows');
       if (el) el.innerHTML =
-        '<div class="stat"><span class="k">受影响建筑</span><span class="v">' + im.affected_buildings + ' / ' + im.buildings_total + ' 栋</span></div>' +
+        '<div class="stat"><span class="k">受影响建筑</span><span class="v">' + FLOOD.esc(im.affected_buildings) + ' / ' + FLOOD.esc(im.buildings_total) + ' 栋</span></div>' +
         '<div class="stat"><span class="k">受影响人口(' + popTag + ')</span><span class="v">约 ' + popTxt + '</span></div>' +
         '<div class="stat"><span class="k">直接损失(估)</span><span class="v" style="color:#ffb300">≈ ' + lossTxt + '</span></div>';
     }
     function fetchImpact(T) {
-      fetch('/api/impact?return_period=' + T).then(function(r) { return r.json(); }).then(renderImpact).catch(function() {});
+      FLOOD.getJSON('/api/impact?return_period=' + T).then(renderImpact).catch(function() {});
     }
 
     var hsEntity = null;
@@ -1207,13 +1210,13 @@
         var d = document.createElement('button');
         d.type = 'button';
         d.className = 'hs';
-        d.innerHTML = '<span class="rk">' + (i + 1) + '</span><span>' + h.area_km2 + ' km²</span><span class="dm">最深 ' + h.max_depth_m + ' m</span>';
+        d.innerHTML = '<span class="rk">' + (i + 1) + '</span><span>' + FLOOD.esc(h.area_km2) + ' km²</span><span class="dm">最深 ' + FLOOD.esc(h.max_depth_m) + ' m</span>';
         d.onclick = function() { flyHotspot(h); };
         el.appendChild(d);
       });
     }
     function fetchHotspots(T) {
-      fetch('/api/hotspots?return_period=' + T + '&top=8').then(function(r) { return r.json(); })
+      FLOOD.getJSON('/api/hotspots?return_period=' + T + '&top=8')
         .then(function(d) { renderHotspots(d.hotspots, '#hsList'); }).catch(function() {});
     }
 
@@ -1278,7 +1281,7 @@
         var pt = cf[Math.min(cf.length - 1, Math.round((i + 1) / K * (cf.length - 1)))];
         var Rt = R * pt.f;
         var tHours = pt.x * 24;
-        fetch(stormUrl(Rt, c)).then(function(r) { return r.json(); }).then(function(d) {
+        FLOOD.getJSON(stormUrl(Rt, c)).then(function(d) {
           if (!storm || storm.stopped || seq !== stormSeq) return;
           if (d.error) throw new Error(d.error);
           buildWater(d.extent.features, d.water_level_m, false, true);   // 演进期间跳过细节层
@@ -1292,6 +1295,7 @@
             stormTimer = setTimeout(stopStorm, 4000);
           }
         }).catch(function(e) {
+          if (!storm || storm.stopped || seq !== stormSeq) return;   // 过期步的失败不得打断当前这次演进
           document.getElementById('stormTxt').textContent = '演进失败: ' + ((e && e.message) || e);
           stormTimer = setTimeout(stopStorm, 2500);
         });
@@ -1334,7 +1338,7 @@
       var btn = this;
       if (!FLOOD.beginBusy(btn)) return;   // div 没有 disabled 语义: 请求进行中忽略重复点击
       document.getElementById('status').innerHTML = '正在获取 72h 降雨预报(Open-Meteo)并推演内涝…';
-      fetch('/api/forecast_flood?c=' + curC()).then(function(r) { return r.json(); }).then(function(d) {
+      FLOOD.getJSON('/api/forecast_flood?c=' + curC()).then(function(d) {
         FLOOD.endBusy(btn);
         if (d.error) throw new Error(d.error);
         var tl = (d.series || []).map(function(s) {
@@ -1360,13 +1364,13 @@
       var lv = warnLevelByArea(d.flooded_area_km2 || 0);
       var wst = WARN_STYLE[lv] || {};
       document.getElementById('ostats').innerHTML =
-        '<div class="stat"><span class="k">雨量</span><span class="v">' + d.rain_mm + ' mm</span></div>' +
-        '<div class="stat"><span class="k">径流系数 C</span><span class="v">' + d.c + '</span></div>' +
-        '<div class="stat"><span class="k">反演水位</span><span class="v">' + d.water_level_m + ' m</span></div>' +
-        '<div class="stat"><span class="k">淹没面积</span><span class="v">' + d.flooded_area_km2 + ' km²</span></div>' +
-        '<div class="stat"><span class="k">平均水深</span><span class="v">' + d.mean_depth_m + ' m</span></div>' +
-        '<div class="stat"><span class="k">最大水深(岸侧)</span><span class="v">' + d.max_depth_m + ' m</span></div>' +
-        '<div class="stat"><span class="k">受影响建筑</span><span class="v">' + (im.affected_buildings !== undefined ? im.affected_buildings + ' / ' + im.buildings_total + ' 栋' : '--') + '</span></div>' +
+        '<div class="stat"><span class="k">雨量</span><span class="v">' + FLOOD.esc(d.rain_mm) + ' mm</span></div>' +
+        '<div class="stat"><span class="k">径流系数 C</span><span class="v">' + FLOOD.esc(d.c) + '</span></div>' +
+        '<div class="stat"><span class="k">反演水位</span><span class="v">' + FLOOD.esc(d.water_level_m) + ' m</span></div>' +
+        '<div class="stat"><span class="k">淹没面积</span><span class="v">' + FLOOD.esc(d.flooded_area_km2) + ' km²</span></div>' +
+        '<div class="stat"><span class="k">平均水深</span><span class="v">' + FLOOD.esc(d.mean_depth_m) + ' m</span></div>' +
+        '<div class="stat"><span class="k">最大水深(岸侧)</span><span class="v">' + FLOOD.esc(d.max_depth_m) + ' m</span></div>' +
+        '<div class="stat"><span class="k">受影响建筑</span><span class="v">' + (im.affected_buildings !== undefined ? FLOOD.esc(im.affected_buildings) + ' / ' + FLOOD.esc(im.buildings_total) + ' 栋' : '--') + '</span></div>' +
         '<div class="stat"><span class="k">受影响人口(' + popTag + ')</span><span class="v">约 ' + popTxt + '</span></div>' +
         '<div class="stat"><span class="k">直接损失(估)</span><span class="v" style="color:#ffb300">≈ ' + lossTxt + '</span></div>';
       showWarn(lv, '淹没 ' + d.flooded_area_km2 + ' km² · ' + (wst.adv || ''));
@@ -1382,7 +1386,7 @@
       if (!FLOOD.beginBusy(btn)) return;   // 同上
       var seq = ++onlineSeq;
       showLoading();
-      fetch('/api/online_sim?rain_mm=' + v + '&c=' + c + '&drain_mm=' + curDrain()).then(function(r) { return r.json(); }).then(function(d) {
+      FLOOD.getJSON('/api/online_sim?rain_mm=' + v + '&c=' + c + '&drain_mm=' + curDrain()).then(function(d) {
         FLOOD.endBusy(btn);
         if (seq !== onlineSeq) return;
         if (d.error) throw new Error(d.error);
@@ -1470,7 +1474,7 @@
     }
     function fetchWarning(T) {
       if (document.getElementById('realSection') && !document.getElementById('realSection').classList.contains('hidden')) return;
-      fetch('/api/warning?return_period=' + T).then(function(r) { return r.json(); }).then(function(w) {
+      FLOOD.getJSON('/api/warning?return_period=' + T).then(function(w) {
         if (w.error) return;
         var hot = (w.zones || []).filter(function(z) { return z.level !== '无'; })
           .sort(function(a, b) { return b.ratio_pct - a.ratio_pct; })[0];
@@ -1481,7 +1485,10 @@
 
     // ===== 疏散分析(A* 避水路径 + 避难场所 + 孤岛待援) =====
     var evacEntities = [];
+    // 只认最后一次疏散请求: 连点或切换情景时, 先发后到的响应不得覆盖后发先到的结果(与在线模拟的 onlineSeq 同一思路)
+    var evacReq = FLOOD.latestRequest();
     function clearEvac() {
+      evacReq.invalidate();   // 清空结果的同时作废在途请求
       evacEntities.forEach(function(e) { viewer.entities.remove(e); });
       evacEntities = [];
       var el = document.getElementById('evList');
@@ -1500,10 +1507,18 @@
     function runEvacuation(T) {
       T = T || 100;   // 参数守卫: 直接调用/漏传时回退 100 年一遇(审计 P2)
       var btn = document.getElementById('evacBtn');
-      if (btn.classList.contains('active')) { clearEvac(); return; }
+      if (btn.classList.contains('active')) {
+        clearEvac();
+        // 在途时取消: 过期响应已被丢弃, 状态栏里的"计算中"不会再被更新, 这里清掉
+        var st = document.getElementById('status');
+        if (st && st.innerHTML.indexOf('疏散分析计算中') >= 0) st.innerHTML = '';
+        return;
+      }
       btn.classList.add('active');
       document.getElementById('status').innerHTML = '疏散分析计算中(A* 避水寻路)...';
-      fetch('/api/evacuation?return_period=' + T).then(function(r) { return r.json(); }).then(function(ev) {
+      var token = evacReq.begin();
+      FLOOD.getJSON('/api/evacuation?return_period=' + T).then(function(ev) {
+        if (!evacReq.isLatest(token)) return;   // 已有更新的请求、或结果已被清空: 丢弃这份过期响应
         if (ev.error) throw new Error(ev.error);
         clearEvacEntitiesOnly();
         var el = document.getElementById('evList');
@@ -1533,7 +1548,8 @@
           var d = document.createElement('button');
           d.type = 'button';
           d.className = 'ev';
-          d.innerHTML = '<span class="tg">▶ ' + rt.distance_m + 'm</span> → ' + rt.to.name + ' <span style="color:#81c784">[' + rt.to.type + ']</span>';
+            d.innerHTML = '<span class="tg">▶ ' + FLOOD.esc(rt.distance_m) + 'm</span> → ' + FLOOD.esc(rt.to.name) +
+              ' <span style="color:#81c784">[' + FLOOD.esc(rt.to.type) + ']</span>';
           d.onclick = function() { flyEvacRoute(rt); };
           el.appendChild(d);
         });
@@ -1547,7 +1563,7 @@
           }));
           var d = document.createElement('div');
           d.className = 'evrow sv';
-          d.innerHTML = '<span class="tg">' + FLOOD.icon('ban') + ' 孤岛 ' + s.area_km2 + 'km²</span> ' + s.reason;
+          d.innerHTML = '<span class="tg">' + FLOOD.icon('ban') + ' 孤岛 ' + FLOOD.esc(s.area_km2) + 'km²</span> ' + FLOOD.esc(s.reason);
           el.appendChild(d);
         });
         if (!ev.routes.length && !(ev.stranded || []).length) {
@@ -1555,16 +1571,17 @@
         }
         // 关键设施影响清单(参考 Esri Flood Impact Analysis): 受淹公共设施附在疏散结果旁
         fj('/api/critical_assets?return_period=' + T).then(function(ca) {
+          if (!evacReq.isLatest(token)) return;   // 疏散结果已被清空或替换: 受影响设施不再追加
           var wet = (ca.assets || []).filter(function(a) { return a.flooded; }).slice(0, 6);
           var head = document.createElement('div');
           head.className = 'hshead';
-          head.innerHTML = FLOOD.icon('hospital') + ' 受影响关键设施 <span style="float:right;color:var(--text-3)">' + ca.flooded + '/' + ca.total_public + ' 栋受淹</span>';
+          head.innerHTML = FLOOD.icon('hospital') + ' 受影响关键设施 <span style="float:right;color:var(--text-3)">' + FLOOD.esc(ca.flooded) + '/' + FLOOD.esc(ca.total_public) + ' 栋受淹</span>';
           el.appendChild(head);
           (wet.length ? wet : []).forEach(function(a) {
             var d = document.createElement('button');
             d.type = 'button';
             d.className = 'ev sv';
-            d.innerHTML = '<span class="tg">' + (a.name || '公共设施') + '</span> 水深 ' + a.depth_m + ' m · 损失约 ' + a.loss_wan + ' 万元';
+            d.innerHTML = '<span class="tg">' + FLOOD.esc(a.name || '公共设施') + '</span> 水深 ' + FLOOD.esc(a.depth_m) + ' m · 损失约 ' + FLOOD.esc(a.loss_wan) + ' 万元';
             d.onclick = function() {
               viewer.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(a.lon, a.lat - 0.0025, 900),
                 orientation: { heading: 0, pitch: Cesium.Math.toRadians(-50), roll: 0 }, duration: 1.1 });
@@ -1583,6 +1600,7 @@
             { offset: new Cesium.HeadingPitchRange(Cesium.Math.toRadians(-22), Cesium.Math.toRadians(-55), 6500), duration: 1.4 });
         }
       }).catch(function(e) {
+        if (!evacReq.isLatest(token)) return;   // 过期请求的失败不覆盖当前状态
         document.getElementById('status').innerHTML = FLOOD.icon('alert') + ' 疏散分析失败: ' + FLOOD.esc((e && e.message) || e);
         btn.classList.remove('active');
       });
@@ -1903,8 +1921,9 @@
       if (!q.trim()) return;
       addMsg(q, 'user');
       var m = addMsg('思考中...', 'bot');
-      fetch('/api/assistant', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: q }) }).then(function(r) { return r.json(); }).then(function(d) {
+      // 大模型问答在后端最长可跑两轮(每轮 25s): 这里给 60s, 不沿用 getJSON 默认的 15s
+      FLOOD.getJSON('/api/assistant', 60000, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q }) }).then(function(d) {
         if (d.error) { m.innerHTML = FLOOD.icon('alert') + ' ' + FLOOD.esc(d.error); return; }
         m.textContent = d.answer;
         m.classList.add('locate');
@@ -1912,7 +1931,10 @@
         if (action && action.type && action.type !== 'warning') m.onclick = function() { handleAction(action); };
         handleActionSoft(action);
         document.getElementById('chatMsgs').scrollTop = 1e6;
-      }).catch(function(e) { m.innerHTML = FLOOD.icon('alert') + ' 请求失败: ' + FLOOD.esc((e && e.message) || e); });
+      }).catch(function(e) {
+        // 服务端给出的说明(4xx/5xx 且响应体带 error)照原样显示; 其它失败(网络、非 JSON 的错误页)加"请求失败"前缀
+        m.innerHTML = FLOOD.icon('alert') + ' ' + ((e && e.serverMessage) ? '' : '请求失败: ') + FLOOD.esc((e && e.message) || e);
+      });
     }
     document.getElementById('chatSend').onclick = function() {
       var v = document.getElementById('chatInput').value; document.getElementById('chatInput').value = ''; ask(v);
@@ -1930,7 +1952,7 @@
       var chip = document.getElementById('userChip');
       if (!tok || !chip) return;
       // token 走请求头(2026-10 审计 FE-01: query 里的 token 会进访问日志与浏览器历史)
-      fetch('/api/auth/me', { headers: { 'x-auth-token': tok } }).then(function(r) { return r.json(); }).then(function(u) {
+      FLOOD.getJSON('/api/auth/me', { headers: { 'x-auth-token': tok } }).then(function(u) {
         if (u && u.username) chip.innerHTML = FLOOD.icon('user') + ' ' + FLOOD.esc(u.username) + '(' + FLOOD.esc(u.role) + ') · <a href="mobile.html">报汛管理</a>';
       }).catch(function() {});
     })();
@@ -1995,8 +2017,7 @@
         });
         panel.style.display = 'block';
         panel.innerHTML = head() + '<div style="color:#9fc3e0;padding:6px 0">查询过程线中…</div>';
-        fetch('/api/hydrograph?lon=' + lon.toFixed(5) + '&lat=' + lat.toFixed(5) + '&rain_mm=' + rain + '&c=0.5')
-          .then(function(r) { return r.json(); })
+        FLOOD.getJSON('/api/hydrograph?lon=' + lon.toFixed(5) + '&lat=' + lat.toFixed(5) + '&rain_mm=' + rain + '&c=0.5')
           .then(function(d) { if (d.error) throw new Error(d.error); draw(d); })
           .catch(function(e) {
             panel.innerHTML = head() + '<div style="color:#ef9a9a;padding:4px 0">' + FLOOD.esc((e && e.message) || '查询失败') + '</div>';

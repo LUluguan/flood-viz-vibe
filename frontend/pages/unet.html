@@ -98,13 +98,13 @@
       d.className = 'card';
       d.innerHTML =
         '<div class="imgs">' +
-          '<div><img src="/unet_out/samples/' + s.name + '_img.png" alt="' + FLOOD.esc(s.name) + ' 原图" width="128" height="128" loading="lazy" decoding="async"><div class="cap">原图</div></div>' +
-          '<div><img src="/unet_out/samples/' + s.name + '_pred.png" alt="' + FLOOD.esc(s.name) + ' UNet 预测" width="128" height="128" loading="lazy" decoding="async"><div class="cap" style="color:#4fc3f7">UNet 预测</div></div>' +
-          '<div><img src="/unet_out/samples/' + s.name + '_gt.png" alt="' + FLOOD.esc(s.name) + ' 人工标注真值" width="128" height="128" loading="lazy" decoding="async"><div class="cap" style="color:#69f0ae">真值</div></div>' +
+          '<div><img src="/unet_out/samples/' + FLOOD.esc(s.name) + '_img.png" alt="' + FLOOD.esc(s.name) + ' 原图" width="128" height="128" loading="lazy" decoding="async"><div class="cap">原图</div></div>' +
+          '<div><img src="/unet_out/samples/' + FLOOD.esc(s.name) + '_pred.png" alt="' + FLOOD.esc(s.name) + ' UNet 预测" width="128" height="128" loading="lazy" decoding="async"><div class="cap" style="color:#4fc3f7">UNet 预测</div></div>' +
+          '<div><img src="/unet_out/samples/' + FLOOD.esc(s.name) + '_gt.png" alt="' + FLOOD.esc(s.name) + ' 人工标注真值" width="128" height="128" loading="lazy" decoding="async"><div class="cap" style="color:#69f0ae">真值</div></div>' +
         '</div>' +
         '<div class="meta">' +
           '<div class="n" title="' + FLOOD.esc(s.name) + '">' + FLOOD.esc(s.name.replace(/_/g, ' ')) + '</div>' +
-          '<div class="iou">IoU = ' + s.iou + '</div>' +
+          '<div class="iou">IoU = ' + FLOOD.esc(s.iou) + '</div>' +
           '<div class="d">水体占比 真值 ' + (s.water_frac * 100).toFixed(1) + '% · 预测 ' + (s.pred_frac * 100).toFixed(1) + '%</div>' +
         '</div>';
       grid.appendChild(d);
