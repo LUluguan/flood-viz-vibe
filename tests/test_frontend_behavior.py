@@ -230,6 +230,60 @@ assert.strictEqual(b.innerHTML, '', 'an unknown name renders nothing; the adjace
 """)
 
 
+def test_icon_set_has_an_info_glyph():
+    """侧栏与欢迎页的"关于/技术档案"入口原先用字符 ℹ(部分系统渲染成彩色 emoji), 改用站内 SVG。"""
+    _run_node(r"""
+const FLOOD = loadFLOOD({});
+assert.ok(/^<svg [\s\S]*<\/svg>$/.test(FLOOD.icon('info')), 'an info icon belongs in the shared icon set');
+""")
+
+
+def test_prefers_reduced_motion_reads_the_media_query():
+    """镜头飞行与地球自转是脚本驱动的, common.css 关掉 CSS 动画管不到它们; 页面脚本用这一个入口读系统偏好。"""
+    _run_node(r"""
+const on = loadFLOOD({ matchMedia: () => ({ matches: true }) });
+assert.strictEqual(on.prefersReducedMotion(), true, 'the user asked for less motion');
+const off = loadFLOOD({ matchMedia: () => ({ matches: false }) });
+assert.strictEqual(off.prefersReducedMotion(), false);
+assert.strictEqual(loadFLOOD({ matchMedia: () => { throw new Error('blocked'); } }).prefersReducedMotion(), false, 'a failing matchMedia must not break the page');
+assert.strictEqual(loadFLOOD({}).prefersReducedMotion(), false, 'no matchMedia at all (old browsers, sandboxes) means motion is allowed');
+""")
+
+
+def test_init_folds_toggles_the_controlled_panel():
+    """折叠器: <button data-fold aria-controls aria-expanded> 控制一个面板的 hidden; 找不到目标时静默跳过。"""
+    _run_node(r"""
+const targets = { links: { hidden: true } };
+const doc = { readyState: 'loading', addEventListener: () => {}, querySelectorAll: () => [], querySelector: () => null,
+              getElementById: (id) => targets[id] || null };
+const FLOOD = loadFLOOD({ document: doc });
+function Fold(controls, labels) {
+  this.attrs = { 'aria-controls': controls, 'aria-expanded': 'false' }; this.handlers = {}; this.textContent = '说明';
+  if (labels) { this.attrs['data-label-open'] = labels[0]; this.attrs['data-label-closed'] = labels[1]; this.textContent = labels[1]; }
+  this.setAttribute = (k, v) => { this.attrs[k] = String(v); };
+  this.getAttribute = (k) => (Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null);
+  this.hasAttribute = (k) => Object.prototype.hasOwnProperty.call(this.attrs, k);
+  this.addEventListener = (type, fn) => { this.handlers[type] = fn; };
+  this.click = () => { if (this.handlers.click) this.handlers.click(); };
+}
+const a = new Fold('links'), b = new Fold('missing'), c = new Fold('links', ['收起', '展开']);
+const made = FLOOD.initFolds({ querySelectorAll: () => [a, b, c] });
+assert.ok(made.length === 2 && made[0] === a && made[1] === c, 'only buttons whose target exists are wired');
+assert.strictEqual(c.textContent, '展开', 'a labelled fold shows the closed label while closed');
+c.click();
+assert.strictEqual(c.textContent, '收起', 'and the open label once open');
+assert.strictEqual(a.textContent, '说明', 'folds without data-label-* keep whatever text they have');
+a.click();
+assert.strictEqual(targets.links.hidden, false, 'first click opens the panel');
+assert.strictEqual(a.getAttribute('aria-expanded'), 'true');
+a.click();
+assert.strictEqual(targets.links.hidden, true, 'second click closes it again');
+assert.strictEqual(a.getAttribute('aria-expanded'), 'false');
+b.click();
+assert.strictEqual(b.getAttribute('aria-expanded'), 'false', 'a button without a target does nothing');
+""")
+
+
 def test_every_icon_used_by_pages_exists():
     names = sorted({n for page in PAGES for pair in re.findall(r'data-ico="([a-z-]+)"|FLOOD\.icon\("([a-z-]+)"', page.read_text(encoding="utf-8")) for n in pair if n})
     _run_node("const FLOOD = loadFLOOD({}); const missing = " + json.dumps(names) +

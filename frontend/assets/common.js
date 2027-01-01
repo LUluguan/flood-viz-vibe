@@ -199,7 +199,8 @@
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     check: '<path d="m5 12 5 5L20 7"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    home: '<path d="M3 11 12 3l9 8M5 10v10h14V10"/>'
+    home: '<path d="M3 11 12 3l9 8M5 10v10h14V10"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
   };
   function icon(name) {
     var body = ICONS[name];
@@ -231,6 +232,37 @@
     return btn;
   }
 
+  // 用户在系统里要求"减少动效": 镜头飞行、地球自转这类脚本驱动的动效不归 CSS 管, 页面脚本用这一个入口读系统偏好
+  function prefersReducedMotion() {
+    try {
+      return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } catch (e) { return false; }
+  }
+
+  // 折叠器: <button type="button" data-fold aria-controls="面板id" aria-expanded="false"> 控制一个面板的 hidden。
+  // 侧栏底部的"其它模块 / 说明"、在线模拟的长注释都用它; 初始状态以按钮的 aria-expanded 为准。
+  // 带 data-label-open / data-label-closed 的(如右面板页头的「收起/展开」), 文字随状态切换。
+  function initFolds(root) {
+    var made = [];
+    (root || document).querySelectorAll("[data-fold]").forEach(function (btn) {
+      var target = document.getElementById(btn.getAttribute("aria-controls"));
+      if (!target) return;
+      var labelled = btn.hasAttribute("data-label-open");
+      var sync = function () {
+        var open = btn.getAttribute("aria-expanded") === "true";
+        target.hidden = !open;
+        if (labelled) btn.textContent = btn.getAttribute(open ? "data-label-open" : "data-label-closed");
+      };
+      btn.addEventListener("click", function () {
+        btn.setAttribute("aria-expanded", btn.getAttribute("aria-expanded") === "true" ? "false" : "true");
+        sync();
+      });
+      sync();
+      made.push(btn);
+    });
+    return made;
+  }
+
   global.FLOOD = {
     CFG: CFG,
     getJSON: getJSON,
@@ -247,12 +279,14 @@
     toast: toast,
     icon: icon,
     mountIcons: mountIcons,
-    initSheetToggle: initSheetToggle
+    initSheetToggle: initSheetToggle,
+    initFolds: initFolds,
+    prefersReducedMotion: prefersReducedMotion
   };
 
   // 页面标记就绪后自动挂图标与底部抽屉开关(本脚本在 body 末尾加载, 此时 DOM 已就绪)
   if (typeof document !== "undefined") {
-    var ready = function () { mountIcons(document); initSheetToggle(document); };
+    var ready = function () { mountIcons(document); initSheetToggle(document); initFolds(document); };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready); else ready();
   }
 })(window);

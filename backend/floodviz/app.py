@@ -2022,8 +2022,9 @@ def cascade(d=Depends(_depth_or_404), return_period: int = Query(100, ge=2, le=1
 _PAGE_DIR = os.path.join(ROOT, "frontend", "pages")
 # 页面 2026-12 迁入 frontend/pages/: 对外 URL 仍是 /index.html 等(文档、邮件链接、收藏夹不变)。
 # 显式白名单而非通配: 只可能读到这 12 个文件, 不可能借页面路由穿越目录。
+# 新增页面必须登记在这里(tests/test_local_resources.py 守着), 否则文件在磁盘上却 404。
 _PAGE_NAMES = frozenset({
-    "index", "welcome", "dashboard", "realevent", "unet",
+    "index", "welcome", "online", "dashboard", "realevent", "unet",
     "analysis", "compare", "mobile", "login", "subscription", "thematic",
 })
 
@@ -2044,8 +2045,9 @@ def root():
 
 
 _ALLOWED_EXT = {".html", ".htm", ".js", ".css", ".png", ".jpg", ".jpeg", ".gif", ".svg",
-                ".ico", ".json", ".geojson", ".wasm", ".ktx2", ".basis", ".cur",
-                ".ttf", ".woff", ".woff2"}
+               ".ico", ".json", ".geojson", ".wasm", ".ktx2", ".basis", ".cur",
+               ".ttf", ".woff", ".woff2",
+               ".xml"}   # 欢迎页离线地球: Cesium 自带 NaturalEarthII 瓦片的 tilemapresource.xml(仓库内唯一 .xml)
 # 注: .tif/.tiff 不在白名单(原始 DEM/水深栅格不对外静态下载; 前端仅在 unet.html 的
 # <input accept> 提交到 /api/predict, 不经静态路由)
 

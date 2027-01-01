@@ -17,7 +17,7 @@
     }
     #panel h1 { font-size: 17px; font-weight: 700; color: #4fc3f7; letter-spacing: 1px; margin-bottom: 4px; }
     #panel h1 .ico { width: 1.1em; height: 1.1em; }
-    .linkbar a .ico, #userChip .ico { color: var(--accent); }
+    .linklist .ico, #userChip .ico { color: var(--accent); }
     #panel .sub { font-size: 12px; color: #9fb3cc; margin-bottom: 14px; }
     .row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
     /* 真按钮(键盘可达): 排版与原先的 div 一致; "100年"折成两行的问题用 nowrap + 等分宽度解决 */
@@ -31,28 +31,55 @@
     .stat { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.08); }
     .stat:last-child { border-bottom: none; }
     .stat .k { color: #9fb3cc; } .stat .v { color: #4fc3f7; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .note { font-size: 12px; color: var(--text-3); margin-top: 10px; line-height: 1.5; }
     #offlineToast { display: none; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 2001;
       background: rgba(236,150,40,0.92); color: #fff; font-size: 12px; padding: 8px 18px; border-radius: 999px;
       box-shadow: 0 4px 18px rgba(0,0,0,0.4); }
-    .linkbar { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(79,195,247,0.2); }
-    .linkbar a { color: #4fc3f7; text-decoration: none; font-size: 13px; }
-    .linkbar a:hover { text-decoration: underline; }
-    .note { font-size: 12px; color: var(--text-3); margin-top: 10px; line-height: 1.5; }
+    /* ===== 侧栏分区: 每个模式内部「01 情景 → 02 结果 → 03 分析 → 04 图层」(2026-01 重排) =====
+       此前 7 个同款 .btn 平铺, 动作与开关图层混在一起, 易涝点列表夹在按钮中间。现在按"先选什么、再看什么、再做什么"分段。 */
+    .sec { padding: 10px 0 4px; border-top: 1px solid rgba(79,195,247,0.14); }
+    .sec:first-child { border-top: 0; padding-top: 0; }
+    .sec-h { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font: 600 12px var(--font-mono); letter-spacing: .18em; color: var(--text-2); }
+    .sec-h .no { color: var(--accent); }
+    .sec-h .en { color: var(--text-3); font-weight: 400; letter-spacing: .22em; }
+    .sec-h::after { content: ""; flex: 1; height: 1px; align-self: center; background: rgba(79,195,247,0.14); }
+    .hshead .tip { float: right; color: var(--text-3); }
+    /* 主按钮: 每个模式里"播放演进"是主动作 */
+    .btn--primary { background: var(--primary); color: #fff; border-color: #4fc3f7; }
+    .btn--primary:hover { background: var(--primary-hover); }
+    /* 开关(.btn.tgl): 保留 .btn 以维持点击反馈与选择器; 左侧指示点表示开/关, 不再用主按钮填色 */
+    .btn.tgl { display: flex; align-items: center; justify-content: flex-start; gap: 8px; text-align: left; padding: 7px 10px 7px 32px; position: relative; background: transparent; }
+    .btn.tgl::before { content: ""; position: absolute; left: 10px; top: 50%; width: 14px; height: 8px; margin-top: -4px; border-radius: 4px; background: rgba(79,195,247,0.38); transition: background-color .15s ease; }
+    .btn.tgl::after { content: ""; position: absolute; left: 12px; top: 50%; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: var(--text-2); transition: transform .15s ease, background-color .15s ease; }
+    .btn.tgl:hover { background: rgba(79,195,247,0.1); }
+    .btn.tgl.active { background: rgba(79,195,247,0.14); color: #fff; border-color: rgba(79,195,247,0.6); box-shadow: none; }
+    .btn.tgl.active::before { background: var(--accent); }
+    .btn.tgl.active::after { transform: translateX(6px); background: #0d192f; }
+    .tglrow { display: flex; flex-direction: column; gap: 6px; }
+    .tglrow .btn { flex: 0 0 auto; }
+    .panel-foot { margin-top: 12px; padding-top: 6px; border-top: 1px solid rgba(79,195,247,0.2); }
+    .linklist { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 4px 0 8px; }
+    .linklist a { color: #4fc3f7; text-decoration: none; font-size: 12px; }
+    .linklist a:hover { text-decoration: underline; }
+    .panel-foot .note { margin-top: 2px; }
     /* 状态文字原先贴在左下角, 与 Cesium 的版权行叠在一起: 抬到版权行上方并垫一层底色 */
     #status { position: absolute; bottom: 36px; z-index: 999; display: flex; align-items: flex-start; gap: 5px;
-      left: 332px; max-width: min(560px, calc(100% - 350px)); padding: 5px 10px; border-radius: 8px; pointer-events: none;
+      left: 332px; max-width: min(560px, calc(100% - 664px)); padding: 5px 10px; border-radius: 8px; pointer-events: none;
       background: rgba(13,25,43,0.82); color: #cfe6ff; font-size: 12px; line-height: 1.5; }
-    #baseBtn { position: absolute; top: 16px; right: 16px; z-index: 999; padding: 8px 14px;
-      background: rgba(13,25,43,0.92); border: 1px solid rgba(79,195,247,0.35); color: #cfe6ff;
-      border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 12px; line-height: inherit; }
-    #baseBtn:hover { background: rgba(2,136,209,0.5); }
+    /* ===== 右面板: 结果与图层(查看侧), 与左面板对称 =====
+       页头一条(标题 · 底图切换 · 收起/展开)常驻(sticky), 主体 #rbody 由 data-fold 折叠器控制;
+       底部留出约 120px 给智能问答浮钮与 Cesium 全屏键 */
+    #rpanel { position: absolute; top: 16px; right: 16px; width: 300px; max-height: calc(100% - 140px); overflow-y: auto;
+      background: rgba(13,25,43,0.92); color: #e6f1ff; border: 1px solid rgba(79,195,247,0.35);
+      border-radius: 12px; padding: 0 16px 14px; z-index: 999; box-shadow: 0 8px 32px rgba(0,0,0,0.45); }
+    #rpanel .rhead { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 6px; padding: 12px 0 10px;
+      background: linear-gradient(rgba(13,25,43,0.99) 70%, rgba(13,25,43,0)); }
+    #rpanel .rtitle { font-size: 14px; font-weight: 700; color: #4fc3f7; letter-spacing: 1px; margin-right: auto; white-space: nowrap; }
+    #baseBtn { display: block; width: 100%; padding: 7px 10px; margin-bottom: 10px; background: rgba(79,195,247,0.08); border: 1px solid rgba(79,195,247,0.4); color: #cfe6ff;
+      border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 12px; line-height: inherit; text-align: left; }
+    #baseBtn:hover { background: rgba(79,195,247,0.2); }
+    #rpanel .rfold { width: auto; padding: 5px 6px; border: 1px solid rgba(79,195,247,0.3); border-radius: 8px; color: #cfe6ff; letter-spacing: .1em; white-space: nowrap; }
 
-    /* ===== 模式切换 + 真实事件区块 ===== */
-    .modes { display: flex; gap: 6px; margin-bottom: 12px; }
-    .modebtn { flex: 1; padding: 8px 4px; border: 1px solid rgba(79,195,247,0.4);
-      background: rgba(79,195,247,0.08); color: #cfe6ff; border-radius: 8px; cursor: pointer;
-      font-size: 12px; font-weight: 600; font-family: inherit; line-height: inherit; text-align: center; }
-    .modebtn.active { background: var(--primary); color: #fff; border-color: #4fc3f7; }
     /* 切换功能「突出→回落」动画: 放大发亮再弹回 */
     @keyframes popGlow {
       0%   { transform: scale(1);    box-shadow: 0 0 0 rgba(79,195,247,0); }
@@ -62,35 +89,13 @@
     }
     .pop { animation: popGlow 0.5s ease; position: relative; z-index: 5; }
     .hidden { display: none; }
-    .pipe { display: flex; gap: 5px; margin-bottom: 10px; }
-    .pipe .step { flex: 1; text-align: center; font-size: 12px; color: #cfe6ff; }
-    .pipe .step .cap { margin-top: 2px; }
-    .pipe img { width: 100%; height: 52px; object-fit: cover; border-radius: 6px; border: 1px solid rgba(79,195,247,0.3); }
-    .pipe .wbox { width: 100%; height: 52px; border-radius: 6px; border: 1px solid rgba(79,195,247,0.3);
-      background: rgba(33,150,243,0.18); display: flex; align-items: center; justify-content: center;
-      font-size: 12px; color: #4fc3f7; font-weight: 700; flex-direction: column; }
-    .pipe .wbox small { font-size: 12px; color: #9fb3cc; font-weight: 400; }
-    .lrow { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-    .lgbtn { flex: 1 1 30%; padding: 6px 3px; border: 1px solid rgba(79,195,247,0.4);
-      background: rgba(79,195,247,0.08); color: #cfe6ff; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 12px; line-height: inherit; text-align: center; }
-    .lgbtn.active { background: var(--primary); color: #fff; border-color: #4fc3f7; }
-    .compare { background: rgba(255,255,255,0.04); border-radius: 8px; padding: 10px; font-size: 12px; line-height: 1.6; color: #9fb3cc; margin-bottom: 10px; }
-    .compare b { color: #4fc3f7; }
-
-    /* ===== 在线模拟区块 ===== */
-    .online-row { display: flex; gap: 6px; margin-bottom: 10px; }
-    #rainInput { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid rgba(79,195,247,0.4);
-      background: rgba(13,25,43,0.6); color: #e6f1ff; border-radius: 8px; font-size: 13px; }
-    #rainInput:focus { outline: none; border-color: #4fc3f7; }
-    #onlineRun { flex: 0 0 auto; padding: 8px 14px; border: 1px solid rgba(79,195,247,0.5);
-      background: var(--primary); color: #fff; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; line-height: inherit; }
-    #onlineRun:hover { background: var(--primary-hover); }
-    #onlineRun:disabled { opacity: 0.5; cursor: wait; }
-    .crow { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12px; color: #cfe6ff; }
-    #cSlider { flex: 1; accent-color: #4fc3f7; }
-    #cVal { color: #4fc3f7; font-weight: 700; min-width: 30px; text-align: right; }
-    #cTag { color: #9fb3cc; font-size: 12px; min-width: 62px; }
-    .onote { font-size: 12px; color: var(--text-3); margin-top: 8px; line-height: 1.5; }
+    /* 页头下方的其它场景入口(在线模拟 / 真实事件已拆成独立页): 评委不用翻折叠就能发现 */
+    .links { display: flex; gap: 6px; margin-bottom: 12px; }
+    .links a { flex: 1; display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; color: #cfe6ff; text-decoration: none;
+      font-size: 12px; font-weight: 600; border: 1px dashed rgba(79,195,247,0.35); border-radius: 8px; transition: background .15s, border-color .15s; }
+    .links a:hover, .links a:focus-visible { background: rgba(79,195,247,0.12); border-color: #4fc3f7; color: #fff; }
+    .links .ico { color: var(--accent); margin-right: 4px; }
+    .links .en { font: 12px var(--font-mono); font-weight: 400; letter-spacing: .12em; color: var(--text-3); }
 
     /* ===== 易涝点列表 ===== */
     .hshead { font-size: 12px; color: #9fb3cc; margin: 2px 0 6px; }
@@ -175,13 +180,14 @@
     .ev.sv .tg, .evrow.sv .tg { color: #ffab91; }
 
     /* ===== 实时雨情 ===== */
-    #rainBar { position: absolute; top: 58px; right: 16px; z-index: 999; padding: 7px 12px;
-      background: rgba(13,25,43,0.92); border: 1px solid rgba(79,195,247,0.35); color: #cfe6ff;
-      border-radius: 8px; cursor: pointer; font-size: 12px; max-width: 300px; }
-    #rainBar:hover { background: rgba(2,136,209,0.5); }
-    #rainPop { position: absolute; top: 96px; right: 16px; z-index: 1000; width: 300px; display: none;
-      background: rgba(13,25,43,0.96); border: 1px solid rgba(79,195,247,0.45); color: #cfe6ff;
-      border-radius: 10px; padding: 12px; font-size: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
+    /* 实时雨情: 右面板里的第一块, 点条目原地展开站点详情(原先是从右上角浮出的弹层) */
+    #rainBar { display: block; width: 100%; padding: 7px 10px; margin-bottom: 10px; text-align: left;
+      background: rgba(79,195,247,0.08); border: 1px solid rgba(79,195,247,0.4); color: #cfe6ff;
+      border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 12px; line-height: inherit; }
+    #rainBar:hover { background: rgba(79,195,247,0.2); }
+    #rainPop { display: none; width: auto; margin: -4px 0 12px; padding: 10px 12px;
+      background: rgba(9,18,32,0.95); border: 1px solid rgba(79,195,247,0.45); color: #cfe6ff;
+      border-radius: 10px; font-size: 12px; }
     #rainPop .st { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed rgba(255,255,255,0.08); }
     #rainPop .trend { display: flex; align-items: flex-end; gap: 2px; height: 40px; margin-top: 8px; }
     #rainPop .trend i { flex: 1; background: linear-gradient(180deg,#4fc3f7,var(--primary)); border-radius: 1px; min-height: 1px; }
@@ -227,9 +233,10 @@
     @media (max-width: 860px) {
       #chatBtn { right: 12px; bottom: calc(var(--sheet-h, 56vh) + 52px); }
       #chatPanel { left: 8px; right: 8px; width: auto; bottom: calc(var(--sheet-h, 56vh) + 12px); height: min(460px, 50vh); }
-      #baseBtn { top: 10px; right: 10px; }
-      #rainBar { top: 54px; right: 10px; max-width: calc(100vw - 20px); }
-      #rainPop { top: 92px; right: 10px; width: min(300px, calc(100vw - 20px)); max-height: 40vh; overflow: auto; }
+      /* 右面板: 右上角一条, 点「展开」才下拉(主脚本在窄屏下默认收起), 最高 44vh */
+      #rpanel { top: 8px; right: 8px; width: min(300px, calc(100vw - 16px)); max-height: 44vh; padding: 0 12px 10px; border-radius: 10px; }
+      #rpanel .rhead { padding: 8px 0 8px; }
+      #status { left: 8px; max-width: calc(100% - 16px); bottom: calc(var(--sheet-h, 56vh) + 8px); }
       #hydroPanel { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(var(--sheet-h, 56vh) + 12px); }
       #status { bottom: calc(var(--sheet-h, 56vh) + 32px); left: 10px; max-width: 62vw; }
       #warnStrip .tip { display: none; }
@@ -239,100 +246,100 @@
 <body>
   <div id="cesiumContainer" class="map-host"></div>
   <div id="zoneOverlay" class="map-host"></div>
-  <button type="button" id="baseBtn" aria-label="切换底图(当前: 天地图影像)">底图: 天地图影像 ⇄</button>
-  <button type="button" id="rainBar" title="点击查看站点详情" aria-expanded="false" aria-controls="rainPop">实时雨情加载中...</button>
-  <div id="rainPop">
-    <div style="font-weight:700;color:#4fc3f7;margin-bottom:6px"><i data-ico="rain"></i> 实时雨情 <span id="rainLvl" style="float:right"></span></div>
-    <div id="rainStations"></div>
-    <div style="margin-top:8px;color:#9fb3cc;font-size: 12px">过去 12 小时逐时雨量(mm)</div>
-    <div class="trend" id="rainTrend"></div>
-    <div class="note" id="rainNote"></div>
-  </div>
-
   <div id="panel" class="map-panel">
     <button type="button" class="sheet-toggle" aria-expanded="true" aria-controls="panel"><span class="sheet-toggle-text">收起</span> 情景与分析工具</button>
     <h1><i data-ico="wave"></i> 三维城市降雨洪涝可视化</h1>
-    <div class="sub">珠江新城模拟 · 北江/梅州真实事件(UNet 反演水深) · 在线模拟</div>
+    <div class="sub">珠江新城重现期情景模拟 · 2–100 年一遇</div>
 
-    <div class="modes">
-      <button type="button" class="modebtn active" data-mode="sim" aria-pressed="true">模拟 · 珠江新城</button>
-      <button type="button" class="modebtn" data-mode="real" aria-pressed="false">真实事件</button>
-      <button type="button" class="modebtn" data-mode="online" aria-pressed="false">在线模拟</button>
+    <nav class="links" aria-label="其它场景入口">
+      <a href="online.html"><i data-ico="sliders"></i> 在线模拟<span class="en">自定义雨量</span></a>
+      <a href="realevent.html"><i data-ico="network"></i> 真实事件独立页<span class="en">UNet 反演</span></a>
+    </nav>
+
+    <!-- 状态槽: 预警发布条(随情景联动) / 24h 淹没演进状态条, 有才出现 -->
+    <div class="status-slot">
+      <button type="button" id="warnStrip" title="点击收起预警条"><span class="lv" id="warnLv">--</span><span id="warnMsg"></span><span class="tip">点击收起</span></button>
+      <div id="stormBar"><span><i data-ico="clock"></i> 24h 淹没演进中</span><span id="stormTxt"></span><button type="button" class="stp" id="stormStop">■ 停止</button></div>
     </div>
 
-    <!-- 预警发布条(随情景联动) -->
-    <button type="button" id="warnStrip" title="点击收起预警条"><span class="lv" id="warnLv">--</span><span id="warnMsg"></span><span class="tip">点击收起</span></button>
-
-    <!-- 24h 淹没演进动画状态条 -->
-    <div id="stormBar"><span><i data-ico="clock"></i> 24h 淹没演进中</span><span id="stormTxt"></span><button type="button" class="stp" id="stormStop">■ 停止</button></div>
-
+    <!-- 2026-01: 按功能分左右, 且在线模拟 / 真实事件已拆成独立页(online.html / realevent.html)。
+         左面板是操作侧(情景 → 分析), 右面板 #rpanel 是查看侧(结果 → 图层); 开关类按钮(.tgl)用 aria-pressed 同步状态 -->
     <div id="simSection">
-      <div class="row" id="btns"></div>
-      <div class="stats" id="stats"></div>
-      <div class="stormrow"><button type="button" class="btn" id="stormBtn" style="flex:1"><i data-ico="play"></i> 播放 24h 淹没演进</button></div>
-      <div class="stormrow">
-        <button type="button" class="btn" id="evacBtn" style="flex:1"><i data-ico="lifebuoy"></i> 疏散分析</button>
-        <button type="button" class="btn" id="themeBtn" style="flex:1"><i data-ico="image"></i> 导出专题图</button>
-      </div>
-      <div class="stormrow">
-        <button type="button" class="btn" id="bandBtn" style="flex:1"><i data-ico="range"></i> 不确定性区间</button>
-        <button type="button" class="btn" id="tileBtn" style="flex:1"><i data-ico="grid"></i> 水深瓦片图层</button>
-      </div>
-      <div class="stormrow">
-        <button type="button" class="btn" id="ensBtn" style="flex:1"><i data-ico="dice"></i> 集合概率场</button>
-        <button type="button" class="btn" id="cascadeBtn" style="flex:1"><i data-ico="bolt"></i> 设施连锁</button>
-      </div>
-      <div class="evlist" id="evList" style="display:none"></div>
-      <div class="hshead"><i data-ico="alert"></i> 易涝点 Top8<span style="float:right;color:var(--text-3)">点击定位</span></div>
-      <div class="hslist" id="hsList"></div>
+      <section class="sec" data-sec="scenario">
+        <h2 class="sec-h"><span class="no">01</span>情景<span class="en">SCENARIO</span></h2>
+        <div class="row" id="btns"></div>
+      </section>
+      <section class="sec" data-sec="analysis">
+        <h2 class="sec-h"><span class="no">02</span>分析<span class="en">ANALYSIS</span></h2>
+        <div class="stormrow"><button type="button" class="btn btn--primary" id="stormBtn" style="flex:1"><i data-ico="play"></i> 播放 24h 淹没演进</button></div>
+        <div class="stormrow"><button type="button" class="btn tgl" id="evacBtn" style="flex:1" aria-pressed="false"><i data-ico="lifebuoy"></i> 疏散分析</button></div>
+        <div class="stormrow">
+          <button type="button" class="btn" id="cascadeBtn" style="flex:1"><i data-ico="bolt"></i> 设施连锁</button>
+          <button type="button" class="btn" id="themeBtn" style="flex:1"><i data-ico="image"></i> 导出专题图</button>
+        </div>
+      </section>
     </div>
 
-    <div id="onlineSection" class="hidden">
-      <div class="online-row">
-        <input id="rainInput" type="number" min="10" max="2000" step="5" placeholder="24h雨量(mm)" aria-label="24h 雨量(毫米)" />
-        <button type="button" id="onlineRun">开始模拟</button>
+    <!-- 面板页脚: 其它模块入口与说明默认收起(common.js 的 data-fold 折叠器) -->
+    <div class="panel-foot">
+      <button type="button" class="fold" data-fold aria-expanded="false" aria-controls="moreLinks">其它模块</button>
+      <div id="moreLinks" hidden>
+        <div class="linklist">
+          <a href="welcome.html"><i data-ico="home"></i> 首页</a>
+          <a href="online.html"><i data-ico="sliders"></i> 在线模拟</a>
+          <a href="dashboard.html"><i data-ico="chart"></i> 数据大屏</a>
+          <a href="unet.html"><i data-ico="network"></i> UNet 水体提取</a>
+          <a href="analysis.html"><i data-ico="map"></i> GeoScene 2D 分析</a>
+          <a href="realevent.html"><i data-ico="wave"></i> 真实事件独立页</a>
+          <a href="compare.html"><i data-ico="scale"></i> 情景双屏对比</a>
+          <a href="mobile.html"><i data-ico="phone"></i> 移动报汛</a>
+          <a href="#" id="aboutLink"><i data-ico="info"></i> 关于</a>
+          <span class="uchip" id="userChip"><a href="login.html"><i data-ico="lock"></i> 管理员登录</a></span>
+        </div>
       </div>
-      <div class="crow">
-        <span>径流系数 C</span>
-        <input id="cSlider" type="range" min="0.30" max="0.80" step="0.05" value="0.50" aria-label="径流系数 C" />
-        <span id="cVal">0.50</span><span id="cTag">现状城市</span>
-      </div>
-      <div class="crow">
-        <span>排水折减</span>
-        <input id="drainSlider" type="range" min="0" max="40" step="2" value="0" aria-label="排水折减(毫米)" />
-        <span id="drainVal">0mm</span><span id="drainTag">现状管网</span>
-      </div>
-      <div class="stats" id="ostats"></div>
-      <div class="stormrow"><button type="button" class="btn" id="stormBtn2" style="flex:1"><i data-ico="play"></i> 播放 24h 淹没演进</button></div>
-      <div class="stormrow"><button type="button" class="btn" id="fcBtn" style="flex:1"><i data-ico="rain"></i> 72h 降雨预报推演</button></div>
-      <div class="hshead"><i data-ico="alert"></i> 易涝点 Top5</div>
-      <div class="hslist" id="ohsList"></div>
-      <div class="onote" id="onote">多洼地独立水面实时反演(与重现期场景同口径)：雨量 × C − 排水折减 → 逐洼地水位。C 越小代表海绵城市改造程度越高; 排水折减>0 为泵站/管网工程预案(对标数字孪生"预演工程调度")。118.5–300.6mm 为 2–100 年设计范围，超出为外推。</div>
+      <button type="button" class="fold" data-fold aria-expanded="false" aria-controls="panelNote">说明</button>
+      <div id="panelNote" hidden><div class="note">模拟:P-III 重现期 → 浴缸法反演水位 → 水深;可播放 24h 三角形设计雨型演进动画。在线模拟(自定义雨量)与真实事件(UNet 反演)已拆成独立页。数据由服务层 API 提供。仅供演示。</div></div>
     </div>
+  </div>
 
-    <div id="realSection" class="hidden">
-      <div class="lrow" id="evBtns"></div>
-      <div class="pipe">
-        <div class="step"><img id="pipeImg1" alt="卫星影像缩略图" width="128" height="128" loading="lazy" decoding="async" /><div class="cap">影像</div></div>
-        <div class="step"><img id="pipeImg2" alt="UNet 淹没掩膜缩略图" width="128" height="128" loading="lazy" decoding="async" /><div class="cap">UNet掩膜</div></div>
-        <div class="step"><div class="wbox" id="rwbox">—<small>水位W</small></div></div>
-        <div class="step"><img id="pipeImg3" alt="反演水深缩略图" width="128" height="128" loading="lazy" decoding="async" /><div class="cap">水深</div></div>
-      </div>
-      <div class="lrow" id="ltoggles">
-        <button type="button" class="lgbtn active" data-l="truecolor" aria-pressed="true">真彩</button>
-        <button type="button" class="lgbtn" data-l="mask" aria-pressed="false">掩膜</button>
-        <button type="button" class="lgbtn" data-l="depth" aria-pressed="false">水深</button>
-        <button type="button" class="lgbtn" data-l="sar_water" aria-pressed="false">SAR水</button>
-        <button type="button" class="lgbtn" data-l="sar_base_water" aria-pressed="false">SAR灾前</button>
-        <button type="button" class="lgbtn" data-l="sar_change" aria-pressed="false">SAR变化</button>
-      </div>
-      <div class="stats" id="rstats"></div>
-      <div class="compare" id="rcompare"></div>
+  <!-- 右面板: 查看侧(结果 → 图层), 与左面板对称。原右上角浮动的底图切换与实时雨情一并收进来(雨情详情原地展开);
+       页头用 data-fold 折叠器(common.js initFolds), 窄屏变成右上角下拉 -->
+  <div id="rpanel">
+    <div class="rhead">
+      <span class="rtitle"><i data-ico="chart"></i> 结果与图层</span>
+      <button type="button" class="fold rfold" data-fold aria-expanded="true" aria-controls="rbody" data-label-open="收起" data-label-closed="展开">收起</button>
     </div>
+    <div id="rbody">
+      <!-- 底图切换是全局设置(不属于某个模式), 放在主体第一行; 页头只留标题与收起(300px 宽放不下三个) -->
+      <button type="button" id="baseBtn" aria-label="切换底图(当前: 天地图影像)">底图: 天地图影像 ⇄</button>
+      <button type="button" id="rainBar" title="点击查看站点详情" aria-expanded="false" aria-controls="rainPop">实时雨情加载中...</button>
+      <div id="rainPop">
+        <div style="font-weight:700;color:#4fc3f7;margin-bottom:6px"><i data-ico="rain"></i> 实时雨情 <span id="rainLvl" style="float:right"></span></div>
+        <div id="rainStations"></div>
+        <div style="margin-top:8px;color:#9fb3cc;font-size: 12px">过去 12 小时逐时雨量(mm)</div>
+        <div class="trend" id="rainTrend"></div>
+        <div class="note" id="rainNote"></div>
+      </div>
 
-    <div class="linkbar"><a href="welcome.html"><i data-ico="home"></i> 首页</a> &nbsp;·&nbsp; <a href="dashboard.html"><i data-ico="chart"></i> 数据大屏</a> &nbsp;·&nbsp; <a href="unet.html"><i data-ico="network"></i> UNet 水体提取</a> &nbsp;·&nbsp; <a href="analysis.html"><i data-ico="map"></i> GeoScene 2D 分析</a> &nbsp;·&nbsp; <a href="realevent.html"><i data-ico="wave"></i> 真实事件独立页</a></div>
-    <div class="linkbar" style="margin-top:6px;padding-top:8px"><a href="compare.html"><i data-ico="scale"></i> 情景双屏对比</a> &nbsp;·&nbsp; <a href="mobile.html"><i data-ico="phone"></i> 移动报汛</a> &nbsp;·&nbsp; <a href="#" id="aboutLink">ℹ 关于</a> &nbsp;·&nbsp; <span class="uchip" id="userChip"><a href="login.html"><i data-ico="lock"></i> 管理员登录</a></span></div>
-    <div class="note">模拟:P-III 重现期 / 在线:自定义雨量与径流系数 → 浴缸法反演水位 → 水深;可播放 24h 三角形设计雨型演进动画。真实事件:卫星影像 → UNet 水体提取 → 边界水位反演水深,支持多事件切换。数据由服务层 API 提供。仅供演示。</div>
+      <div id="simResult">
+        <section class="sec" data-sec="result">
+          <h2 class="sec-h"><span class="no">01</span>结果<span class="en">RESULTS</span></h2>
+          <div class="stats" id="stats"></div>
+          <div class="hshead"><i data-ico="alert"></i> 易涝点 Top8<span class="tip">点击定位</span></div>
+          <div class="hslist" id="hsList"></div>
+          <div class="evlist" id="evList" style="display:none"></div>
+        </section>
+        <section class="sec" data-sec="layer">
+          <h2 class="sec-h"><span class="no">02</span>图层<span class="en">LAYERS</span></h2>
+          <div class="tglrow">
+            <button type="button" class="btn tgl" id="bandBtn" aria-pressed="false"><i data-ico="range"></i> 不确定性区间</button>
+            <button type="button" class="btn tgl" id="tileBtn" aria-pressed="false"><i data-ico="grid"></i> 水深瓦片图层</button>
+            <button type="button" class="btn tgl" id="ensBtn" aria-pressed="false"><i data-ico="dice"></i> 集合概率场</button>
+          </div>
+        </section>
+      </div>
+
+    </div>
   </div>
   <div id="status">正在连接服务层 API...</div>
 
@@ -342,7 +349,7 @@
 
   <div id="aboutModal" role="dialog" aria-modal="true" aria-label="数据来源与许可" style="display:none;position:fixed;inset:0;z-index:2000;background:rgba(4,12,24,0.72);align-items:center;justify-content:center">
     <div style="width:560px;max-width:92vw;max-height:82vh;overflow:auto;background:#0d192f;border:1px solid rgba(79,195,247,0.4);border-radius:14px;padding:22px 26px;font-size:13px;line-height:1.9;color:#cfe6ff">
-      <div style="font-size:17px;font-weight:700;color:#4fc3f7;margin-bottom:10px">ℹ 数据来源与许可(参考 Copernicus/赫尔辛基3D 开放数据规范)</div>
+      <div style="font-size:17px;font-weight:700;color:#4fc3f7;margin-bottom:10px"><i data-ico="info"></i> 数据来源与许可(参考 Copernicus/赫尔辛基3D 开放数据规范)</div>
       <b style="color:#4fc3f7">地形</b>: Copernicus GLO-30 DEM(去建筑为 DTM)与 NASA SRTM1 v3.0——NASA/ESA 开放数据。<br/>
       <b style="color:#4fc3f7">卫星影像</b>: Sentinel-1 RTC / Sentinel-2 L2A, 经 Planetary Computer 匿名签名获取——Copernicus 开放许可。<br/>
       <b style="color:#4fc3f7">训练数据</b>: GF-FloodNet v1(GF-2 影像与水体标注)。<br/>
@@ -400,8 +407,7 @@
 <script src="/frontend/assets/config.local.js"></script>
   <script src="/frontend/assets/data/buildings_3d.js"></script>
   <script src="/frontend/assets/data/buildings_3d_extra.js"></script>
-  <script src="/frontend/assets/data/realevent_data.js"></script>
-  <script>
+    <script>
     if (window.FLOOD_KEYS && window.FLOOD_KEYS.ion) {
   Cesium.Ion.defaultAccessToken = window.FLOOD_KEYS.ion;   // Ion token 在 frontend/assets/config.local.js(gitignore)
 }
@@ -816,173 +822,12 @@
       }
     }
 
-    // ===== 真实事件模式(多事件: 北江英德 2022-06 / 梅州蕉岭 2024-06, UNet 反演水深) =====
-    var realLayers = {};
-    var realEntities = [];
-    var curRealLayer = 'truecolor';
-    var REAL = window.REALEVENT || null;    // 兼容旧静态数据(API 失败时兜底)
-    var REAL_BASE = 'realevent_out/';
-    var EVLIST = [], curEventId = null;
-
-    function addRealLayer(name, url, alpha) {
-      var l = viewer.imageryLayers.addImageryProvider(new Cesium.SingleTileImageryProvider({
-        url: url, rectangle: Cesium.Rectangle.fromDegrees(REAL.bbox[0], REAL.bbox[1], REAL.bbox[2], REAL.bbox[3]) }));
-      l.alpha = alpha; l.show = false; realLayers[name] = l;
+    // 窄屏: 右面板默认收起成右上角一条, 点「展开」才下拉(common.js 的 initFolds 以 aria-expanded 为准)
+    if (window.matchMedia && window.matchMedia('(max-width: 860px)').matches) {
+      var rfold = document.querySelector('.rfold');
+      if (rfold) { rfold.setAttribute('aria-expanded', 'false'); rfold.textContent = rfold.getAttribute('data-label-closed'); }
     }
-    function rebuildRealLayers() {
-      Object.keys(realLayers).forEach(function(k) { viewer.imageryLayers.remove(realLayers[k]); });
-      realLayers = {};
-      ['truecolor', 'mask', 'depth', 'sar_water', 'sar_base_water', 'sar_change'].forEach(function(k) {
-        if (!REAL.assets || !REAL.assets[k]) return;
-        addRealLayer(k, REAL_BASE + REAL.assets[k], k === 'truecolor' ? 1.0 : 0.72);
-      });
-      Object.keys(realLayers).forEach(function(k) {
-        realLayers[k].show = (k === curRealLayer) && !document.getElementById('realSection').classList.contains('hidden');
-      });
-    }
-    function addRealWater(ringCoords) {
-      var pos = []; ringCoords.forEach(function(p) { pos.push(p[0], p[1]); });
-      var e = viewer.entities.add({
-        polygon: {
-          hierarchy: Cesium.Cartesian3.fromDegreesArray(pos),
-          height: REAL.water_level_m,
-          material: Cesium.Color.fromCssColorString('#2196f3').withAlpha(0.32),
-          outline: false
-        }
-      });
-      e.show = !document.getElementById('realSection').classList.contains('hidden');
-      realEntities.push(e);
-    }
-    function loadRealExtent() {
-      realEntities.forEach(function(e) { viewer.entities.remove(e); });
-      realEntities = [];
-      FLOOD.getJSON('/api/realevent_extent?event=' + curEventId).then(function(fc) {
-        (fc.features || []).forEach(function(f) { addRealWater(f.geometry.coordinates[0]); });
-      }).catch(function(e) {
-        // 接口返回了错误(数据缺失/未知事件): 不画, 与迁移前一致; 只有网络失败才用事件档案里的范围框兜底
-        if (e && e.httpStatus) return;
-        var fb = (REAL && (REAL.flood_bbox || REAL.bbox)) || [113.357, 24.127, 113.483, 24.253];
-        addRealWater([[fb[0], fb[1]], [fb[2], fb[1]], [fb[2], fb[3]], [fb[0], fb[3]]]);
-      });
-    }
-    function renderPipeImgs() {
-      // 管线三图(含 2.4MB 真彩影像)推迟到真实模式可见时再下载
-      document.getElementById('pipeImg1').src = REAL_BASE + (REAL.assets ? REAL.assets.truecolor : 'truecolor.png');
-      document.getElementById('pipeImg2').src = REAL_BASE + (REAL.assets ? REAL.assets.mask : 'flood_mask.png');
-      document.getElementById('pipeImg3').src = REAL_BASE + (REAL.assets ? REAL.assets.depth : 'depth.png');
-    }
-    function renderRealPanel() {
-      // REAL 来自 realevent_out/<事件>/realevent.json: 字段进 innerHTML 前一律转义
-      document.getElementById('rwbox').innerHTML = FLOOD.esc(REAL.water_level_m) + '<small>水位W(m)</small>';
-      if (!document.getElementById('realSection').classList.contains('hidden')) {
-        renderPipeImgs();
-      }
-      document.getElementById('rstats').innerHTML =
-        '<div class="stat"><span class="k">事件</span><span class="v" style="max-width:170px;text-align:right">' + FLOOD.esc(REAL.event) + '</span></div>' +
-        '<div class="stat"><span class="k">反演水位 W</span><span class="v">' + FLOOD.esc(REAL.water_level_m) + ' m</span></div>' +
-        '<div class="stat"><span class="k">淹没面积</span><span class="v">' + FLOOD.esc(REAL.flooded_area_km2) + ' km²</span></div>' +
-        '<div class="stat"><span class="k">平均水深</span><span class="v">' + FLOOD.esc(REAL.mean_depth_m) + ' m</span></div>' +
-        '<div class="stat"><span class="k">最大水深(岸侧)</span><span class="v">' + FLOOD.esc(REAL.max_depth_m) + ' m</span></div>' +
-        '<div class="stat"><span class="k">UNet vs SAR</span><span class="v">IoU ' + FLOOD.esc(REAL.unet_sar_iou) + '</span></div>' +
-        '<div class="stat"><span class="k">可靠性</span><span class="v">' + FLOOD.esc(REAL.reliability) + '</span></div>';
-      document.getElementById('rcompare').innerHTML =
-        '<b>UNet 在水深模拟中的作用</b><br/>真实卫星影像(' + FLOOD.esc(REAL.flood_image) + ' + ' + FLOOD.esc(REAL.optical_image) + ') → ' +
-        '<span style="color:#4fc3f7">UNet 提取淹没范围</span> → 边界水位反演得真实水面高程 W → 水深 D = max(0, W−DEM)。' +
-        '对比浴缸法(假设体积注水)，UNet 直接由影像得到真实水位。';
-    }
-    var realLayersDirty = true;   // 真实事件图层懒加载: 首次进入真实模式才下载 6 张 PNG(~2.9MB)
-    function switchEvent(id) {
-      curEventId = id;
-      FLOOD.getJSON('/api/realevent/' + id).then(function(meta) {
-        REAL = meta;
-        REAL_BASE = meta.dir ? 'realevent_out/' + meta.dir.split('/').pop() + '/' : 'realevent_out/';
-        if (!document.getElementById('realSection').classList.contains('hidden')) {
-          rebuildRealLayers(); loadRealExtent();
-          realLayersDirty = false;
-        } else {
-          realLayersDirty = true;   // 后台预取元数据, 图层等进入真实模式再建
-        }
-        renderRealPanel();
-        document.querySelectorAll('#evBtns .lgbtn').forEach(function(x) { x.classList.toggle('active', x.dataset.ev === id); });
-        if (!document.getElementById('realSection').classList.contains('hidden')) {
-          flyToRealEvent();
-        }
-      }).catch(function(e) {
-        document.getElementById('status').innerHTML = FLOOD.icon('alert') + ' 事件数据加载失败: ' + FLOOD.esc((e && e.message) || e);
-      });
-    }
-    function loadEvents() {
-      FLOOD.getJSON('/api/realevent').then(function(d) {
-        EVLIST = d.events || [];
-        if (!EVLIST.length) return;
-        var box = document.getElementById('evBtns');
-        box.innerHTML = '';
-        EVLIST.forEach(function(ev) {
-          var b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'lgbtn'; b.dataset.ev = ev.id; b.textContent = ev.name;
-          b.onclick = function() { switchEvent(ev.id); };
-          box.appendChild(b);
-        });
-        switchEvent(d.default || EVLIST[0].id);
-      }).catch(function() { /* API 失败: 用旧静态 REALEVENT 兜底 */ });
-    }
-
-    // 真实事件定位: 对准洪涝实际范围(flood_bbox)而非影像幅面; 梅州洪涝带仅1.4×6.9km, 幅面22×21km,
-    // 按幅面定位会把洪涝甩到画面边缘。视角距离按洪涝最大跨度推算, 使其充满画面。
-    function flyToRealEvent() {
-      if (!REAL || !REAL.bbox) return;
-      var bb = (REAL.flood_bbox && REAL.flood_bbox.length === 4) ? REAL.flood_bbox : REAL.bbox;
-      var cx = (bb[0] + bb[2]) / 2;
-      var cy = (bb[1] + bb[3]) / 2;
-      var dLonM = (bb[2] - bb[0]) * 111320 * Math.cos(cy * Math.PI / 180);
-      var dLatM = (bb[3] - bb[1]) * 111320;
-      var D = Math.max(dLonM, dLatM);            // 洪涝最大跨度(m)
-      var range = Math.min(26000, Math.max(3500, D * 1.45));
-      viewer.camera.flyToBoundingSphere(
-        new Cesium.BoundingSphere(Cesium.Cartesian3.fromDegrees(cx, cy, 0), D / 2),
-        { offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-55), range), duration: 1.2 });
-    }
-
-    // ===== 模式切换 =====
-    function setMode(m) {
-      var isReal = (m === 'real');
-      var isOnline = (m === 'online');
-      var showSim = (m === 'sim');
-      stopStorm();
-      clearEvac();
-      if (isReal) document.getElementById('warnStrip').style.display = 'none';
-      else if (curT) fetchWarning(curT);
-      document.getElementById('rainBar').style.opacity = isReal ? 0.5 : 1;
-      document.getElementById('simSection').classList.toggle('hidden', !showSim);
-      document.getElementById('realSection').classList.toggle('hidden', !isReal);
-      document.getElementById('onlineSection').classList.toggle('hidden', !isOnline);
-      if (typeof tileLayer !== 'undefined' && tileLayer) tileLayer.show = showSim;   // 瓦片仅模拟模式
-      simEntities.forEach(function(e) { e.show = !isReal; });
-      document.getElementById('zoneOverlay').style.display = isReal ? 'none' : '';
-      waterEntities.forEach(function(e) { e.show = !isReal; });
-      foamEntities.forEach(function(e) { e.show = !isReal; });
-      realEntities.forEach(function(e) { e.show = isReal; });
-      Object.keys(realLayers).forEach(function(k) { realLayers[k].show = isReal && (k === curRealLayer); });
-      if (isReal && REAL) {
-        if (realLayersDirty) {          // 懒加载: 首次进入真实模式才构建影像图层与水体
-          rebuildRealLayers(); loadRealExtent();
-          realLayersDirty = false;
-          renderPipeImgs();             // 管线三图同样懒下载
-        }
-        flyToRealEvent();
-      } else {
-        viewer.camera.flyTo({
-          destination: homeView().destination,
-          orientation: { heading: Cesium.Math.toRadians(-22), pitch: Cesium.Math.toRadians(-42), roll: 0 }, duration: 1.2 });
-      }
-      document.querySelectorAll('.modebtn').forEach(function(x) { x.classList.toggle('active', x.dataset.mode === m); });
-      if (showSim && typeof curT === 'number') select(curT);   // 回到模拟模式时重建当前重现期水体
-    }
-    document.querySelectorAll('.modebtn').forEach(function(b) {
-      b.onclick = function() { setMode(b.dataset.mode); };
-    });
-    // 切换功能反馈: 被点按钮「突出→回落」(事件委托, 动态生成的档位/事件/功能按钮同样生效)
+    // 切换功能反馈: 被点按钮「突出→回落」(事件委托, 动态生成的功能按钮同样生效)
     function popBtn(el) {
       if (!el || !el.classList) return;
       el.classList.remove('pop');
@@ -990,22 +835,11 @@
       el.classList.add('pop');
       setTimeout(function() { el.classList.remove('pop'); }, 540);
     }
-    document.addEventListener('click', function(ev) {
+    document.addEventListener('click', function (ev) {
       var t = ev.target && ev.target.closest ?
-              ev.target.closest('.modebtn, .btn, .lgbtn, #onlineRun') : null;
+              ev.target.closest('.btn') : null;
       if (t) popBtn(t);
     }, true);
-    document.querySelectorAll('#ltoggles .lgbtn').forEach(function(b) {
-      b.onclick = function() {
-        document.querySelectorAll('#ltoggles .lgbtn').forEach(function(x) { x.classList.remove('active'); x.setAttribute('aria-pressed', 'false'); });
-        b.classList.add('active');
-        b.setAttribute('aria-pressed', 'true');
-        curRealLayer = b.dataset.l;
-        if (!document.getElementById('realSection').classList.contains('hidden')) {
-          Object.keys(realLayers).forEach(function(k) { realLayers[k].show = (k === curRealLayer); });
-        }
-      };
-    });
 
     // GeoScene / ArcGIS Online 服务配置(竞赛要求: 服务端依赖 GeoScene 服务器端产品)
     var GEO = { enabled: false, extent_url: '', depth_url: '' };
@@ -1266,7 +1100,7 @@
       var tot = cum[cum.length - 1];
       return xs.map(function(x, i) { return { x: x, f: cum[i] / tot }; });
     }
-    function stormUrl(Rt, c) { return '/api/online_sim?rain_mm=' + Rt.toFixed(1) + '&c=' + c + '&drain_mm=' + curDrain(); }
+    function stormUrl(Rt, c) { return '/api/online_sim?rain_mm=' + Rt.toFixed(1) + '&c=' + c + '&drain_mm=0'; }
     function playStorm(R, c) {
       stopStorm();
       var K = 8, cf = triCumFrac();   // 8 步: 步距 1.55s > 动画 900ms, 避免步间互相打断掉帧
@@ -1316,108 +1150,6 @@
       else document.getElementById('status').innerHTML = FLOOD.icon('alert') + ' 情景数据尚未加载, 请稍后再试';
     };
 
-    // ===== 在线模拟: 自定义 24h 雨量 + 径流系数 C → 后端浴缸法实时反演 =====
-    var onlineSeq = 0;
-    function curC() { return parseFloat(document.getElementById('cSlider').value); }
-    function curDrain() { return parseFloat(document.getElementById('drainSlider').value) || 0; }
-    function cTagText(c) {
-      if (c <= 0.40) return '海绵城市';
-      if (c <= 0.55) return '现状城市';
-      return '高密度硬化';
-    }
-    document.getElementById('cSlider').addEventListener('input', function() {
-      document.getElementById('cVal').textContent = curC().toFixed(2);
-      document.getElementById('cTag').textContent = cTagText(curC());
-    });
-    document.getElementById('drainSlider').addEventListener('input', function() {
-      document.getElementById('drainVal').textContent = curDrain() + 'mm';
-      document.getElementById('drainTag').textContent = curDrain() > 0 ? '工程预案' : '现状管网';
-    });
-    // ===== 72h 降雨预报推演(Open-Meteo 预报驱动, 对标§四10) =====
-    document.getElementById('fcBtn').onclick = function() {
-      var btn = this;
-      if (!FLOOD.beginBusy(btn)) return;   // div 没有 disabled 语义: 请求进行中忽略重复点击
-      document.getElementById('status').innerHTML = '正在获取 72h 降雨预报(Open-Meteo)并推演内涝…';
-      FLOOD.getJSON('/api/forecast_flood?c=' + curC()).then(function(d) {
-        FLOOD.endBusy(btn);
-        if (d.error) throw new Error(d.error);
-        var tl = (d.series || []).map(function(s) {
-          return 'T+' + s.t_h + 'h ' + s.rain_cum_mm + 'mm→' + s.flooded_area_km2 + 'km²(' + s.city_level + ')';
-        }).join(' · ');
-        buildWater(d.extent.features || [], 0, false);   // 逐斑块自带 W
-        lastSim = { features: d.extent.features || [], W: 0 };
-        document.getElementById('status').innerHTML =
-          FLOOD.icon('rain') + ' 72h 预报推演(源: ' + FLOOD.esc(d.source) + '): ' + tl +
-          ' · 最不利 T+' + d.worst_t_h + 'h(预报有不确定性, 供趋势参考)';
-      }).catch(function(e) {
-        FLOOD.endBusy(btn);
-        document.getElementById('status').innerHTML = FLOOD.icon('alert') + ' 预报推演失败: ' + FLOOD.esc((e && e.message) || '网络错误');
-      });
-    };
-    function renderOnlineStats(d) {
-      var im = d.impact || {};
-      var popTxt = im.affected_population === undefined ? '--' :
-        (im.affected_population >= 10000 ? (im.affected_population / 10000).toFixed(1) + ' 万人' : im.affected_population + ' 人');
-      var popTag = im.pop_source === 'worldpop' ? '格网' : '估算';
-      var lossTxt = im.estimated_loss_wan !== undefined ?
-        (im.estimated_loss_wan >= 10000 ? (im.estimated_loss_wan / 10000).toFixed(1) + ' 亿元' : Math.round(im.estimated_loss_wan) + ' 万元') : '--';
-      var lv = warnLevelByArea(d.flooded_area_km2 || 0);
-      var wst = WARN_STYLE[lv] || {};
-      document.getElementById('ostats').innerHTML =
-        '<div class="stat"><span class="k">雨量</span><span class="v">' + FLOOD.esc(d.rain_mm) + ' mm</span></div>' +
-        '<div class="stat"><span class="k">径流系数 C</span><span class="v">' + FLOOD.esc(d.c) + '</span></div>' +
-        '<div class="stat"><span class="k">反演水位</span><span class="v">' + FLOOD.esc(d.water_level_m) + ' m</span></div>' +
-        '<div class="stat"><span class="k">淹没面积</span><span class="v">' + FLOOD.esc(d.flooded_area_km2) + ' km²</span></div>' +
-        '<div class="stat"><span class="k">平均水深</span><span class="v">' + FLOOD.esc(d.mean_depth_m) + ' m</span></div>' +
-        '<div class="stat"><span class="k">最大水深(岸侧)</span><span class="v">' + FLOOD.esc(d.max_depth_m) + ' m</span></div>' +
-        '<div class="stat"><span class="k">受影响建筑</span><span class="v">' + (im.affected_buildings !== undefined ? FLOOD.esc(im.affected_buildings) + ' / ' + FLOOD.esc(im.buildings_total) + ' 栋' : '--') + '</span></div>' +
-        '<div class="stat"><span class="k">受影响人口(' + popTag + ')</span><span class="v">约 ' + popTxt + '</span></div>' +
-        '<div class="stat"><span class="k">直接损失(估)</span><span class="v" style="color:#ffb300">≈ ' + lossTxt + '</span></div>';
-      showWarn(lv, '淹没 ' + d.flooded_area_km2 + ' km² · ' + (wst.adv || ''));
-    }
-    function runOnline() {
-      var v = parseFloat(document.getElementById('rainInput').value);
-      if (!(v > 0) || v < 10 || v > 2000) {
-        document.getElementById('status').innerHTML = FLOOD.icon('alert') + ' 请输入 10–2000mm 之间的 24h 雨量';
-        return;
-      }
-      var c = curC();
-      var btn = document.getElementById('onlineRun');
-      if (!FLOOD.beginBusy(btn)) return;   // 同上
-      var seq = ++onlineSeq;
-      showLoading();
-      FLOOD.getJSON('/api/online_sim?rain_mm=' + v + '&c=' + c + '&drain_mm=' + curDrain()).then(function(d) {
-        FLOOD.endBusy(btn);
-        if (seq !== onlineSeq) return;
-        if (d.error) throw new Error(d.error);
-        lastSim = { features: d.extent.features || [], W: d.water_level_m };
-        buildWater(d.extent.features, d.water_level_m, true);
-        updateZones(d.zones);
-        renderOnlineStats(d);
-        renderHotspots(d.hotspots, '#ohsList');
-        document.getElementById('status').innerHTML =
-          '在线模拟完成: ' + v + 'mm(C=' + c + ') → 水位 ' + d.water_level_m + 'm, ' + (d.extent.features || []).length + ' 个淹没斑块';
-        hideLoading();
-      }).catch(function(e) {
-        FLOOD.endBusy(btn);
-        if (seq !== onlineSeq) return;
-        document.getElementById('status').innerHTML = FLOOD.icon('alert') + ' 在线模拟失败: ' + FLOOD.esc((e && e.message) || '网络错误');
-        hideLoading();
-      });
-    }
-    document.getElementById('onlineRun').onclick = runOnline;
-    document.getElementById('rainInput').addEventListener('keydown', function(ev) {
-      if (ev.key === 'Enter') runOnline();
-    });
-    document.getElementById('stormBtn2').onclick = function() {
-      var v = parseFloat(document.getElementById('rainInput').value);
-      if (!(v > 0) || v < 10 || v > 2000) {
-        document.getElementById('status').innerHTML = FLOOD.icon('alert') + ' 请先输入 10–2000mm 的 24h 雨量再播放演进';
-        return;
-      }
-      playStorm(v, curC());
-    };
-
     var SCENARIOS = [];
     fj('/api/scenarios').then(function(data) {
       SCENARIOS = data;
@@ -1433,9 +1165,13 @@
         btns.appendChild(b);
       });
       var last = data[data.length - 1];
+      // 在线页智能问答的「重现期情景」动作带 ?t= 直达; 否则默认最后一档(100 年一遇)
+      var deepT = parseFloat(new URLSearchParams(location.search).get('t'));
+      var initIdx = data.findIndex(function (s) { return s.return_period_y === deepT; });
+      if (initIdx < 0) initIdx = data.length - 1;
       document.getElementById('status').innerHTML = '已从 API 加载 ' + data.length + ' 个重现期场景';
-      select(last.return_period_y);
-      btns.children[data.length - 1].classList.add('active'); curBtn = btns.children[data.length - 1];
+      select(data[initIdx].return_period_y);
+      btns.children[initIdx].classList.add('active'); curBtn = btns.children[initIdx];
       // 欢迎页「应急决策支持」卡直达: ?feat=evac 自动演示疏散分析
       try {
         if (new URLSearchParams(location.search).get('feat') === 'evac') {
@@ -1449,8 +1185,6 @@
       document.getElementById('status').innerHTML =
         FLOOD.icon('alert') + ' 重现期场景加载失败: ' + FLOOD.esc((e && e.message) || '网络错误') + '(确认服务已启动后刷新页面)';
     });
-
-    loadEvents();     // 真实事件注册表(多事件)
 
     // ================= 复赛增强: 预警 / 疏散 / 专题图 / 问答 / 实时雨情 =================
     var WARN_STYLE = {
@@ -1473,7 +1207,6 @@
       bar.onclick = function() { bar.style.display = 'none'; };
     }
     function fetchWarning(T) {
-      if (document.getElementById('realSection') && !document.getElementById('realSection').classList.contains('hidden')) return;
       FLOOD.getJSON('/api/warning?return_period=' + T).then(function(w) {
         if (w.error) return;
         var hot = (w.zones || []).filter(function(z) { return z.level !== '无'; })
@@ -1485,7 +1218,7 @@
 
     // ===== 疏散分析(A* 避水路径 + 避难场所 + 孤岛待援) =====
     var evacEntities = [];
-    // 只认最后一次疏散请求: 连点或切换情景时, 先发后到的响应不得覆盖后发先到的结果(与在线模拟的 onlineSeq 同一思路)
+    // 只认最后一次疏散请求: 连点或切换情景时, 先发后到的响应不得覆盖后发先到的结果(与 waterReqSeq 同一思路)
     var evacReq = FLOOD.latestRequest();
     function clearEvac() {
       evacReq.invalidate();   // 清空结果的同时作废在途请求
@@ -1494,7 +1227,7 @@
       var el = document.getElementById('evList');
       if (el) { el.style.display = 'none'; el.innerHTML = ''; }
       var b = document.getElementById('evacBtn');
-      if (b) b.classList.remove('active');
+      if (b) { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); }
     }
     function flyEvacRoute(rt) {
       var lons = rt.points.map(function(p) { return p[0]; });
@@ -1515,6 +1248,7 @@
         return;
       }
       btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');   // 开关状态同步给读屏
       document.getElementById('status').innerHTML = '疏散分析计算中(A* 避水寻路)...';
       var token = evacReq.begin();
       FLOOD.getJSON('/api/evacuation?return_period=' + T).then(function(ev) {
@@ -1711,6 +1445,7 @@
     document.getElementById('bandBtn').onclick = function() {
       bandOn = !bandOn;
       this.classList.toggle('active', bandOn);
+      this.setAttribute('aria-pressed', bandOn ? 'true' : 'false');   // 开关状态同步给读屏
       renderBand();
     };
     // -- 淹没水深预渲染瓦片图层(XYZ 切片, 替代矢量全量下发的工程化表达) --
@@ -1726,6 +1461,7 @@
     document.getElementById('tileBtn').onclick = function() {
       tileOn = !tileOn;
       this.classList.toggle('active', tileOn);
+      this.setAttribute('aria-pressed', tileOn ? 'true' : 'false');   // 开关状态同步给读屏
       refreshTileLayer();
       document.getElementById('status').innerHTML = tileOn ?
         '水深瓦片图层已开启(预渲染 XYZ 切片 z9–z14, 与 NOAA FIM 静态淹没服务同模式)' : '水深瓦片图层已关闭';
@@ -1749,6 +1485,7 @@
     document.getElementById('ensBtn').onclick = function() {
       ensOn = !ensOn;
       this.classList.toggle('active', ensOn);
+      this.setAttribute('aria-pressed', ensOn ? 'true' : 'false');   // 开关状态同步给读屏
       refreshEnsLayer();
     };
     // -- 设施受淹与服务缺口(对标§四16 简化版): 受损设施红pin + 半径内受淹建筑缺口线 --
@@ -1902,10 +1639,10 @@
     }
     function handleActionSoft(a) {
       if (!a) return;
-      if (a.type === 'scenario') { setMode('sim'); clickScenario(a.return_period); }
-      else if (a.type === 'online_sim') { setMode('online'); document.getElementById('rainInput').value = a.rain_mm; runOnline(); }
-      else if (a.type === 'hotspot') { setMode('sim'); flyHotspot(a); }
-      else if (a.type === 'evacuation') { setMode('sim'); setTimeout(function() {
+      if (a.type === 'scenario') { clickScenario(a.return_period); }
+      else if (a.type === 'online_sim') { location.href = 'online.html?rain_mm=' + a.rain_mm; }   // 在线模拟已拆成独立页
+      else if (a.type === 'hotspot') { flyHotspot(a); }
+      else if (a.type === 'evacuation') { setTimeout(function() {
           if (a.return_period && a.return_period !== curT) clickScenario(a.return_period);
           runEvacuation(a.return_period || curT || 100); }, 400); }
     }

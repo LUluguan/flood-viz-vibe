@@ -180,6 +180,46 @@ def test_map_pages_use_the_shared_side_panel(name):
     assert "map-panel" in src, f"{name} 的侧栏没有挂 .map-panel"
 
 
+WELCOME = ROOT / "frontend/pages/welcome.html"
+WELCOME_JS = ROOT / "frontend/assets/welcome.js"
+MODULE_HREFS = ["online.html", "dashboard.html", "realevent.html", "analysis.html", "compare.html", "mobile.html", "login.html", "index.html?feat=evac"]
+
+
+def test_welcome_intro_keeps_a_no_javascript_fallback():
+    """开机序列是渐进增强: welcome.js 没跑起来(文件缺失 / 被拦 / 抛错)时, 页面必须仍是可用的导航页 ——
+    「前往模拟」与 SKIP 得是 <a href>, 模块索引与技术档案是静态标记, 而不是全靠脚本拼出来。"""
+    tags = _parse(WELCOME).tags
+
+    def find(tag, **attrs):
+        return [a for t, a, _ in tags if t == tag and all(a.get(k) == v for k, v in attrs.items())]
+
+    enter = find("a", id="enterBtn")
+    assert enter and enter[0].get("href") == "index.html", "「前往模拟」应是 <a id=\"enterBtn\" href=\"index.html\">, 脚本只做增强"
+    skip = find("a", id="skipBtn")
+    assert skip and skip[0].get("href") == "index.html", "SKIP 也应是 <a href=\"index.html\">"
+    btn = find("button", id="dossierBtn")
+    assert btn and btn[0].get("type") == "button" and btn[0].get("aria-controls") == "dossier", "技术档案按钮须是 <button type=\"button\"> 并指向 #dossier"
+    dossier = find("section", id="dossier")
+    assert dossier and "hidden" in dossier[0], "技术档案面板默认收起([hidden])"
+    nav = find("nav", id="moduleIndex")
+    assert nav and nav[0].get("aria-label"), "模块索引应是带 aria-label 的 <nav>"
+    src = _source(WELCOME)
+    body = src[src.index('id="moduleIndex"'):src.index("</nav>")]
+    assert re.findall(r'<a\b[^>]*href="([^"]+)"', body) == MODULE_HREFS, "模块索引收下除「前往模拟」外的 7 个入口"
+    assert "技术路线" in src[src.index('id="dossier"'):], "技术路线与数据源收进技术档案面板"
+
+
+def test_welcome_intro_script_loads_after_markup_and_guards_optional_credentials():
+    """脚本放在标记之后(第一行就能给根节点打 .boot, 首帧不闪); Cesium 与 config.local.js 由脚本动态加载,
+    缺了凭据必须能降级(离线底图照样出地球)。"""
+    src = _source(WELCOME)
+    js = WELCOME_JS.read_text(encoding="utf-8")
+    assert 'src="/frontend/assets/welcome.js"' in src, "欢迎页未引入 /frontend/assets/welcome.js"
+    assert "/frontend/assets/cesium/Widgets/widgets.css" in src, "地球画布需要 Cesium 的基础 widget 样式"
+    assert src.index('id="introRoot"') < src.index('src="/frontend/assets/welcome.js"'), "welcome.js 必须在 #introRoot 之后加载"
+    assert "window.FLOOD_KEYS &&" in js, "welcome.js 引用可选的 config.local.js 却未对缺失情况做降级保护"
+
+
 def test_dashboard_has_a_narrow_layout():
     """大屏页实测在 390px 宽时标题/导航/按钮互相重叠, 内容被撑到 630px。"""
     src = (ROOT / "frontend/pages/dashboard.html").read_text(encoding="utf-8")
@@ -258,3 +298,152 @@ def test_index_evacuation_drops_stale_responses():
     assert first_statement(failure + len(".catch(function(e) {")).startswith(stale), "疏散失败的提示也须先判过期"
     clear = re.search(r"function clearEvac\(\)\s*\{", src)
     assert clear and first_statement(clear.end()).startswith("evacReq.invalidate();"), "clearEvac() 必须先作废在途的疏散请求"
+
+
+# ---------------- 地图页: 左面板「情景 + 分析」是操作侧, 右面板「结果 + 图层」是查看侧 ----------------
+INDEX = ROOT / "frontend/pages/index.html"
+_MODE_BLOCK_END = re.compile(r'id="(?:sim|online|real)(?:Section|Result)"|id="panel-foot"|id="rbody"|id="status"')
+
+
+def _index_sections(block):
+    """把一个模式容器的标记按 data-sec="名" 切成 {段名: 段内标记}, 并返回段名顺序。"""
+    parts = re.split(r'data-sec="(\w+)"', block)
+    return ({parts[i]: parts[i + 1] for i in range(1, len(parts) - 1, 2)}, [parts[i] for i in range(1, len(parts) - 1, 2)])
+
+
+def _index_mode_blocks():
+    """{模式: {"left": 左容器标记, "right": 右容器标记}}: 左容器 id="xxxSection", 右容器 id="xxxResult"。"""
+    src = INDEX.read_text(encoding="utf-8")
+    out = {}
+    for mode in ("sim", "online", "real"):
+        for side, suffix in (("left", "Section"), ("right", "Result")):
+            key = 'id="%s%s"' % (mode, suffix)
+            if key not in src:
+                continue            # 该模式已拆到别的页面(或本来就没有)
+            start = src.index(key)
+            nxt = _MODE_BLOCK_END.search(src, start + 1)
+            out.setdefault(mode, {})[side] = src[start:nxt.start() if nxt else len(src)]
+    return out
+
+
+def test_index_keeps_only_the_zhujiangxincheng_simulation_split_between_panels():
+    """2026-01 三次调整: 在线模拟 / 真实事件拆成独立页后, 主页只做珠江新城重现期模拟, 不再有模式切换;
+    左面板 情景 → 分析, 右面板 结果 → 图层。"""
+    src = INDEX.read_text(encoding="utf-8")
+    assert "modebtn" not in src and "setMode(" not in src, "主页不应再有模式切换"
+    blocks = _index_mode_blocks()
+    assert sorted(blocks) == ["sim"], sorted(blocks)
+    _, lo = _index_sections(blocks["sim"]["left"])
+    _, ro = _index_sections(blocks["sim"]["right"])
+    assert lo == ["scenario", "analysis"] and ro == ["result", "layer"], (lo, ro)
+    where = {"btns": "scenario", "stormBtn": "analysis", "evacBtn": "analysis", "cascadeBtn": "analysis",
+             "stats": "result", "hsList": "result", "evList": "result", "bandBtn": "layer", "ensBtn": "layer"}
+    for ctl, sec in where.items():
+        secs, _ = _index_sections(blocks["sim"]["left" if sec in ("scenario", "analysis") else "right"])
+        assert f'id="{ctl}"' in secs[sec], f"#{ctl} 应在 {sec} 段"
+
+
+def test_map_pages_link_to_each_other_under_the_panel_header():
+    """两个独立页的入口放在左面板页头下方一行(评委不用翻折叠就能发现), 底部「其它模块」里也有。"""
+    idx = INDEX.read_text(encoding="utf-8")
+    head = idx[idx.index('class="sub"'):idx.index('class="status-slot"')]
+    assert 'href="online.html"' in head and 'href="realevent.html"' in head, "主页页头下方应有「在线模拟」「真实事件独立页」两个入口"
+    foot = idx[idx.index('id="moreLinks"'):idx.index("</div>", idx.index('id="moreLinks"'))]
+    assert 'href="online.html"' in foot and 'href="realevent.html"' in foot
+
+
+def test_index_right_panel_holds_results_layers_live_rain_and_basemap():
+    """右上角原先浮动的底图按钮与实时雨情条会让位给右面板, 一并收进去: 雨情详情原地展开(不再浮层压内容);
+    右面板页头可折叠(data-fold), 窄屏变成右上角下拉。"""
+    src = INDEX.read_text(encoding="utf-8")
+    head = src.index('id="rpanel"')
+    body = src[head:src.index('id="status"', head)]
+    for ctl in ("baseBtn", "rainBar", "rainPop", "simResult"):
+        assert f'id="{ctl}"' in body, f"#{ctl} 应在 #rpanel 内"
+    assert "map-panel" not in src[head:head + 200], "右面板不是窄屏底部抽屉(那是左面板), 不挂 .map-panel"
+    fold = next((m.group(0) for m in re.finditer(r"<button[^>]*>", body) if 'aria-controls="rbody"' in m.group(0)), None)
+    assert fold and "data-fold" in fold and 'aria-expanded="true"' in fold, "右面板页头需要一个默认展开的折叠按钮"
+    assert 'id="rbody"' in body, "右面板主体 #rbody 由页头折叠器控制"
+    assert "max-width: min(560px, calc(100% - 664px))" in src, "底部状态栏要让开左右两个面板(332px × 2)"
+
+def test_index_layer_switches_are_toggles_with_pressed_state():
+    """不确定性区间 / 水深瓦片 / 集合概率场 / 疏散分析 是开关而不是动作: 样式用 .tgl 与动作按钮区分,
+    状态用 aria-pressed 同步(读屏才读得出开/关)。保留 .btn 以维持现有的点击反馈与选择器。"""
+    src = INDEX.read_text(encoding="utf-8")
+    for ctl in ("bandBtn", "tileBtn", "ensBtn", "evacBtn"):
+        tag = re.search(r'<button[^>]*\bid="%s"[^>]*>' % ctl, src)
+        assert tag and 'class="btn tgl"' in tag.group(0) and 'aria-pressed="false"' in tag.group(0), f"#{ctl} 应是 <button class=\"btn tgl\" aria-pressed=\"false\">"
+    for ctl, var in (("bandBtn", "bandOn"), ("tileBtn", "tileOn"), ("ensBtn", "ensOn")):
+        handler = src[src.index("getElementById('%s').onclick" % ctl):][:260]
+        assert "this.setAttribute('aria-pressed', %s ? 'true' : 'false');" % var in handler, f"#{ctl} 切换后要同步 aria-pressed"
+    run = re.search(r"function runEvacuation\(T\)\s*\{", src)
+    assert run and "btn.setAttribute('aria-pressed', 'true');" in src[run.end():run.end() + 500], "开启疏散分析时要同步 aria-pressed"
+    clear = re.search(r"function clearEvac\(\)\s*\{", src)
+    assert clear and "b.setAttribute('aria-pressed', 'false');" in src[clear.end():clear.end() + 500], "清空疏散结果时要同步 aria-pressed"
+
+
+ONLINE = ROOT / "frontend/pages/online.html"
+
+
+def test_online_page_mirrors_the_split_layout_without_modes():
+    """在线模拟独立页沿用主页的左右分工(左 情景 → 分析, 右 结果), 只是去掉了重现期 / 真实事件 / 模式切换;
+    进页面就有默认情景(100mm), 并能回到主页与真实事件页。"""
+    src = ONLINE.read_text(encoding="utf-8")
+    assert "modebtn" not in src and "setMode(" not in src, "独立页不应有模式切换"
+    for ctl in ("onlineSection", "onlineResult"):
+        assert f'id="{ctl}"' in src and f'id="{ctl}" class="hidden"' not in src, f"#{ctl} 应直接可见"
+    for gone in ("simSection", "realSection", "simResult", "realResult", 'id="btns"', "evacBtn", "bandBtn",
+                 "tileBtn", "ensBtn", "cascadeBtn", "themeBtn", "evBtns", "ltoggles", "realevent_data.js"):
+        assert gone not in src, f"online.html 不应残留主页/真实事件的东西: {gone}"
+    left, lo = _index_sections(src[src.index('id="onlineSection"'):src.index('id="rbody"')])
+    right, ro = _index_sections(src[src.index('id="onlineResult"'):src.index('id="status"')])
+    assert lo == ["scenario", "analysis"] and ro == ["result"], (lo, ro)
+    assert 'id="rainInput"' in left["scenario"] and 'id="stormBtn2"' in left["analysis"] and 'id="ostats"' in right["result"]
+    head = src[src.index('class="sub"'):src.index('class="status-slot"')]
+    assert 'href="index.html"' in head and 'href="realevent.html"' in head, "在线页页头下方应有回到主页与真实事件页的入口"
+    assert 'id="rainInput" type="number"' in src and ' value="100"' in src, "进页面要带一个默认雨量"
+    assert "runOnline();" in src[src.index("// ===== 在线模拟"):] and "DOMContentLoaded" not in src, "默认情景在脚本里直接触发"
+    assert "max-width: min(560px, calc(100% - 664px))" in src, "底部状态栏同样要让开左右两个面板"
+    for ctl in ("baseBtn", "rainBar", "rainPop"):
+        assert f'id="{ctl}"' in src[src.index('id="rpanel"'):src.index('id="status"')], f"#{ctl} 应在 #rpanel 内"
+    onote = _button_controlling(src, "onote")            # 在线模式的长注释随区块搬过来, 仍是默认收起的折叠
+    assert onote and "data-fold" in onote and 'aria-expanded="false"' in onote and 'id="onote" hidden' in src
+
+
+def _button_controlling(src, target_id):
+    return next((m.group(0) for m in re.finditer(r"<button[^>]*>", src) if f'aria-controls="{target_id}"' in m.group(0)), None)
+
+
+def test_index_footer_links_and_long_notes_are_folded():
+    """侧栏底部两行 8 个链接 + 一段长注释、在线模式的长注释把面板拖得很长: 收进折叠器(common.js 的 data-fold), 默认收起。"""
+    src = INDEX.read_text(encoding="utf-8")
+    for target, title in (("moreLinks", "其它模块"), ("panelNote", "说明")):   # 在线模式的 onote 已随在线页搬走
+        btn = _button_controlling(src, target)
+        assert btn and 'type="button"' in btn and "data-fold" in btn and 'aria-expanded="false"' in btn and title in src[src.index(btn):src.index("</button>", src.index(btn))], \
+            f"#{target} 需要一个默认收起的折叠按钮: {title}"
+        assert f'id="{target}" hidden' in src, f"#{target} 应默认 [hidden]"
+    links = re.findall(r'href="([^"]+)"', src[src.index('id="moreLinks"'):src.index("</div>", src.index('id="moreLinks"'))])
+    assert {"welcome.html", "dashboard.html", "unet.html", "analysis.html", "realevent.html", "compare.html", "mobile.html", "login.html"} <= set(links), links
+    note = src[src.index('id="panelNote"'):src.index("</div>", src.index('id="panelNote"'))]
+    assert "仅供演示" in note, "侧栏底部的说明注释应整体搬进 #panelNote"
+
+
+def test_index_deep_link_falls_back_to_the_last_scenario():
+    """主页 ?t= 直达(在线页智能问答跳转用): 没带参数或参数不是档位时, 默认仍是最后一档(100 年一遇)。
+    Math.max(0, findIndex(...)) 会把"没命中"(-1)当成第 0 档(2 年一遇), 浏览器冒烟抓到过一次。"""
+    src = INDEX.read_text(encoding="utf-8")
+    assert "if (initIdx < 0) initIdx = data.length - 1;" in src, "未命中时应回退到最后一档"
+    assert "Math.max(0, data.findIndex" not in src, "Math.max(0, -1) 会把'没命中'当成第 0 档(2 年一遇)"
+
+
+def test_welcome_offers_a_tap_to_start_button_when_audio_is_blocked():
+    """浏览器禁止首次交互前出声: 自动播报被拦时黑幕上要出现「点按任意处开始」——真按钮(键盘可达)、默认隐藏、
+    放在黑幕品牌块里; 点「前往模拟」时要停掉播报(voice.cancel), 不和飞行音效叠在一起。"""
+    src = _source(WELCOME)
+    tag = re.search(r'<button[^>]*\bid="startBtn"[^>]*>', src)
+    assert tag and 'type="button"' in tag.group(0) and "hidden" in tag.group(0), "「点按任意处开始」应是默认隐藏的 <button type=\"button\" id=\"startBtn\" hidden>"
+    assert src.index('class="black-inner"') < src.index('id="startBtn"') < src.index('class="sweep"'), "按钮应放在黑幕品牌块里"
+    assert "点按任意处开始" in src
+    assert "浏览器要求先有一次点击" not in src and "start-hint" not in src, "按钮下方不再放说明文字(用户要求去掉)"
+    js = WELCOME_JS.read_text(encoding="utf-8")
+    assert "speechSynthesis" in js and "'blocked'" in js and "voice.cancel()" in js, "welcome.js 要有 TTS 封装、被拦判定与进模拟时的取消"

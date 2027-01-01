@@ -167,13 +167,17 @@ def test_online_sim_runoff_coef():
     print("online_sim 径流系数 C OK: 300mm 淹没 %.3f(C=0.50) -> %.3f km²(C=0.35)" %
           (d05["flooded_area_km2"], d035["flooded_area_km2"]))
 
-def test_index_html_new_features():
-    html = open("frontend/pages/index.html", encoding="utf-8").read()
-    for kw in ["cSlider", "stormBtn", "hsList", "evBtns", "baseBtn", "playStorm",
-               "fetchImpact", "/api/hotspots", "/api/impact", "analysis.html",
-               "switchEvent", "/api/realevent", "animateWaterIn"]:
-        assert kw in html, "index.html 缺新功能: %s" % kw
-    print("index.html 新功能标记齐备 OK")
+def test_map_pages_new_feature_markers():
+    """功能标记按页对号: 主页(珠江新城重现期模拟) / 在线模拟独立页 / 真实事件独立页(2026-01 拆分后)。"""
+    def has(page, kws):
+        html = open("frontend/pages/%s" % page, encoding="utf-8").read()
+        for kw in kws:
+            assert kw in html, "%s 缺新功能: %s" % (page, kw)
+    has("index.html", ["stormBtn", "hsList", "baseBtn", "playStorm", "fetchImpact", "/api/hotspots", "/api/impact",
+                       "analysis.html", "animateWaterIn"])
+    has("online.html", ["cSlider", "baseBtn", "playStorm", "/api/online_sim", "animateWaterIn"])
+    has("realevent.html", ["evBtns", "switchEvent", "/api/realevent"])
+    print("三个地图页的新功能标记齐备 OK")
 
 def test_no_hardcoded_keys():
     """凭据防再犯: 被跟踪页面不得内嵌天地图 key 字面量(32位hex)或 Ion JWT;
@@ -181,12 +185,12 @@ def test_no_hardcoded_keys():
     import re, subprocess
     pat_tdt = re.compile(r"['\"][0-9a-f]{32}['\"]")
     pat_jwt = re.compile(r"eyJ[A-Za-z0-9_-]{20,}")
-    for f in ["frontend/pages/index.html", "frontend/pages/realevent.html",
+    for f in ["frontend/pages/index.html", "frontend/pages/online.html", "frontend/pages/realevent.html",
               "frontend/pages/analysis.html", "frontend/pages/dashboard.html", "frontend/pages/unet.html"]:
         html = open(f, encoding="utf-8").read()
         assert not pat_tdt.search(html), "%s 仍内嵌 32 位 key 字面量" % f
         assert not pat_jwt.search(html), "%s 仍内嵌 Ion JWT" % f
-        if f.split("/")[-1] in ("index.html", "realevent.html"):
+        if f.split("/")[-1] in ("index.html", "online.html", "realevent.html"):
             assert "config.local.js" in html, "%s 未引用 frontend/assets/config.local.js" % f
     # config.local.js 必须被 gitignore 且未被跟踪
     r = subprocess.run(["git", "check-ignore", "frontend/assets/config.local.js"], capture_output=True)
@@ -217,7 +221,7 @@ if __name__ == "__main__":
     test_impact_monotonic()
     test_hotspots()
     test_online_sim_runoff_coef()
-    test_index_html_new_features()
+    test_map_pages_new_feature_markers()
     test_analysis_html()
     test_welcome_links()
     test_no_hardcoded_keys()

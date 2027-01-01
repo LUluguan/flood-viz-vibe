@@ -5,8 +5,8 @@ import os
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# 与 frontend/pages/ 下的 11 个页面一一对应(2026-12-25 审计 P2-5: 此前漏了 subscription.html)
-PAGES = ["frontend/pages/index.html", "frontend/pages/dashboard.html", "frontend/pages/realevent.html", "frontend/pages/unet.html",
+# 与 frontend/pages/ 下的 12 个页面一一对应(2026-12-25 审计 P2-5: 此前漏了 subscription.html; 2027-01 在线模拟拆成独立页 online.html)
+PAGES = ["frontend/pages/index.html", "frontend/pages/online.html", "frontend/pages/dashboard.html", "frontend/pages/realevent.html", "frontend/pages/unet.html",
          "frontend/pages/welcome.html", "frontend/pages/login.html", "frontend/pages/mobile.html", "frontend/pages/analysis.html", "frontend/pages/compare.html",
          "frontend/pages/thematic.html", "frontend/pages/subscription.html"]
 # 本地私有凭据(gitignore, 不随仓库/镜像/交付包分发): 干净检出上必然缺失, 不算断链;
@@ -39,8 +39,23 @@ def test_local_resources():
     assert os.path.exists(os.path.join(ROOT, "frontend", "assets", "cesium", "Cesium.js"))
     assert os.path.exists(os.path.join(ROOT, "frontend", "assets", "cesium", "Workers", "cesiumWorkerBootstrapper.js"))
     assert os.path.exists(os.path.join(ROOT, "frontend", "assets", "echarts.min.js"))
-    print("本地资源检查 OK(11 页无 CDN, 页面本地脚本引用全部存在)")
+    print("本地资源检查 OK(12 页无 CDN, 页面本地脚本引用全部存在)")
 
 if __name__ == "__main__":
     test_local_resources()
     print("test_local_resources OK")
+
+
+def test_every_page_is_served_by_the_app():
+    """页面路由是显式白名单(app._PAGE_NAMES): 新增页面若忘记登记, 文件在磁盘上却 404 ——
+    只读文件的静态检查根本发现不了(2026-01 在线模拟独立页就漏过一次, 浏览器冒烟才抓到)。"""
+    import sys
+    sys.path.insert(0, ROOT)
+    from fastapi.testclient import TestClient
+    from backend.floodviz import app as app_module
+    stems = {os.path.basename(p)[:-5] for p in PAGES}
+    missing = sorted(stems - set(app_module._PAGE_NAMES))
+    assert not missing, "页面未登记进 app._PAGE_NAMES, 访问会 404: %s" % missing
+    c = TestClient(app_module.app)
+    for p in PAGES:
+        assert c.get("/" + os.path.basename(p)).status_code == 200, p

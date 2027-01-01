@@ -6,98 +6,345 @@
   <link rel="icon" type="image/svg+xml" href="/frontend/assets/favicon.svg" />
   <link rel="stylesheet" href="/frontend/assets/common.css" />
   <title>洪涝可视化（vibe）· 三维城市降雨洪涝可视化表达</title>
+  <link rel="stylesheet" href="/frontend/assets/cesium/Widgets/widgets.css" />
   <style>
+    /* 开机序列的版式与手法借鉴 dsh-startup-screen(MIT)的"技术档案"机框语汇, 色彩沿用项目令牌。
+       渐进增强: 这份标记本身就是一个可用的导航页; welcome.js 第一行给 #introRoot 打 .boot,
+       各元素才进入"待入场"态(.rv / .black / .action), 脚本没跑起来时全部直接可见。 */
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: 'Microsoft YaHei', sans-serif; min-height: 100vh;
-      background: radial-gradient(1200px 600px at 50% -10%, rgba(79,195,247,0.18), transparent),
+    html, body { height: 100%; overflow: hidden; }
+    body { background: #060a12; }
+    #introRoot {
+      --ink: var(--text); --ink-soft: var(--text-2); --muted: var(--text-3);
+      --hair: rgba(79, 195, 247, 0.28); --hair-soft: rgba(79, 195, 247, 0.1);
+      --acc: var(--accent); --glitch-a: #ff3b30; --glitch-b: #2971b8;
+      position: fixed; inset: 0; overflow: hidden; color: var(--ink); font-family: var(--font-din);
+      -webkit-font-smoothing: antialiased; user-select: none;
+      /* 没有 Cesium(加载失败 / 无 WebGL)时的底: 沿用原欢迎页的深蓝渐变 */
+      background: radial-gradient(1200px 600px at 50% -10%, rgba(79, 195, 247, 0.18), transparent),
                   linear-gradient(160deg, #0a1428, #0d192f 55%, #07101f);
-      color: #e6f1ff; display: flex; flex-direction: column; align-items: center; padding: 48px 24px; }
-    .wrap { max-width: 1080px; width: 100%; }
-    .badge { display: inline-block; font-size: 12px; color: #4fc3f7; border: 1px solid rgba(79,195,247,0.4);
-      padding: 4px 12px; border-radius: 999px; margin-bottom: 16px; }
-    h1 { font-size: 30px; letter-spacing: 2px; color: #fff; margin-bottom: 10px; }
-    .sub { color: #9fb3cc; font-size: 14px; margin-bottom: 34px; }
-    .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-    .card { background: rgba(255,255,255,0.05); border: 1px solid rgba(79,195,247,0.25); border-radius: 14px;
-      padding: 22px 18px; text-decoration: none; color: inherit; transition: all .18s; display: block; }
-    .card:hover { background: rgba(79,195,247,0.12); border-color: #4fc3f7; transform: translateY(-3px); }
-    .card .icon { font-size: 30px; margin-bottom: 10px; color: var(--accent); }
-    .card h2 { font-size: 15px; margin-bottom: 8px; color: #4fc3f7; }
-    h2 { font-size: 15px; margin: 0 0 8px; }
-    .card p { font-size: 12px; color: #9fb3cc; line-height: 1.7; }
-    .tech { margin-top: 30px; background: rgba(255,255,255,0.04); border: 1px solid rgba(79,195,247,0.18);
-      border-radius: 14px; padding: 22px 24px; font-size: 13px; line-height: 1.9; color: #b9cbe0; }
-    .tech b { color: #4fc3f7; }
-    .tech .flow { margin: 10px 0; padding: 12px 14px; background: rgba(0,0,0,0.25); border-radius: 10px;
-      font-family: Consolas, monospace; font-size: 12px; color: #8fe3ff; }
-    .foot { margin-top: 30px; font-size: 12px; color: var(--text-3); text-align: center; line-height: 1.8; }
-    @media (max-width: 980px) { .cards { grid-template-columns: repeat(2, 1fr); } }
-    @media (max-width: 720px) { .cards { grid-template-columns: 1fr; } }
+    }
+    #introRoot a:focus-visible, #introRoot button:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; }
+
+    /* ── 地球画布与底板 ─────────────────────────────────────────────────── */
+    .globe-host { position: absolute; inset: 0; z-index: 0; opacity: 0; transition: opacity .9s ease; }
+    .globe-host.in { opacity: 1; }
+    .globe-host .cesium-viewer-bottom { display: none; }   /* 版权行挪到右下 .credit */
+    .vignette { position: absolute; inset: 0; z-index: 1; pointer-events: none;
+      background: radial-gradient(122% 104% at 50% 50%, rgba(0, 0, 0, 0) 50%, rgba(6, 10, 18, 0.6) 100%); }
+    /* 细颗粒噪点, 让大色块不"塑料" */
+    .grain { position: absolute; inset: -50%; z-index: 1; opacity: .035; pointer-events: none;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/></filter><rect width='120' height='120' filter='url(%23n)' opacity='0.6'/></svg>"); }
+
+    /* ── 环形准星: 绕地球轮廓, 两段弧反向自转, 缺口留在正下方 ────────────── */
+    .reticle { position: absolute; left: 50%; top: 50%; width: var(--ring, 56vmin); height: var(--ring, 56vmin);
+      transform: translate(-50%, -50%); z-index: 2; opacity: 0; pointer-events: none;
+      transition: opacity .5s ease, transform .6s cubic-bezier(.2, .9, .2, 1); }
+    .reticle.in { opacity: 1; }
+    .reticle.locked { transform: translate(-50%, -50%) scale(.985); }
+    .reticle svg { display: block; width: 100%; height: 100%; overflow: visible; }
+    .ret-a, .ret-b { transform-origin: 50% 50%; }
+    .ret-a { animation: spin 9s linear infinite; }
+    .ret-b { animation: spin 5.4s linear infinite reverse; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .ring-a { fill: none; stroke: var(--ink); stroke-width: 6; }
+    .ring-b { fill: none; stroke: var(--ink); stroke-width: 2; opacity: .45; }
+    .dot-a, .dot-b { fill: var(--ink); } .dot-b { opacity: .6; }
+    /* 广州锁定框: 每帧按投影结果用 transform 跟着走 */
+    .lock { position: absolute; left: 0; top: 0; z-index: 5; opacity: 0; pointer-events: none; will-change: transform; transition: opacity .3s ease; }
+    .lock.in { opacity: 1; }
+    .lock-box { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; }
+    .lock-box path { fill: none; stroke: var(--acc); stroke-width: 1.5; }
+    .lock-box circle { fill: var(--acc); }
+    .lock-label { position: absolute; left: 32px; top: -9px; white-space: nowrap; padding: 3px 8px;
+      font: 12px var(--font-mono); letter-spacing: .18em; color: var(--ink);
+      background: rgba(8, 14, 26, .82); border: 1px solid var(--hair); }
+
+    /* ── 机框: 四角括号错峰滑入 + 一次性扫描线 ──────────────────────────── */
+    .frame { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+    .corner { position: absolute; width: 16px; height: 16px; opacity: 0;
+      transform: translate(var(--cx, 0px), var(--cy, 0px)); transition: opacity .64s ease, transform .64s cubic-bezier(.16, .84, .24, 1); }
+    .corner::before, .corner::after { content: ""; position: absolute; background: var(--hair); }
+    .corner::before { width: 100%; height: 1px; } .corner::after { width: 1px; height: 100%; }
+    .c-tl { left: 26px; top: 26px; --cx: -10px; --cy: -10px; } .c-tl::before { top: 0; left: 0; } .c-tl::after { top: 0; left: 0; }
+    .c-tr { right: 26px; top: 26px; --cx: 10px; --cy: -10px; } .c-tr::before { top: 0; right: 0; } .c-tr::after { top: 0; right: 0; }
+    .c-bl { left: 26px; bottom: 26px; --cx: -10px; --cy: 10px; } .c-bl::before { bottom: 0; left: 0; } .c-bl::after { bottom: 0; left: 0; }
+    .c-br { right: 26px; bottom: 26px; --cx: 10px; --cy: 10px; } .c-br::before { bottom: 0; right: 0; } .c-br::after { bottom: 0; right: 0; }
+    .frame.in .corner { opacity: 1; transform: none; }
+    .frame.in .c-tr { transition-delay: 90ms; } .frame.in .c-br { transition-delay: 180ms; } .frame.in .c-bl { transition-delay: 270ms; }
+    .scanline { position: absolute; left: 0; right: 0; top: -14%; height: 96px; opacity: 0;
+      background: linear-gradient(180deg, rgba(79, 195, 247, 0) 0%, rgba(79, 195, 247, .04) 58%, rgba(79, 195, 247, .09) 86%, rgba(79, 195, 247, .14) 97%, rgba(79, 195, 247, 0) 100%); }
+    .scanline.go { animation: scan 2.6s cubic-bezier(.42, 0, .58, 1) 1; }
+    @keyframes scan { 0% { top: -14%; opacity: 0; } 10% { opacity: 1; } 86% { opacity: 1; } 100% { top: 102%; opacity: 0; } }
+
+    /* ── 第一幕: 黑幕品牌(字距收紧 + 扫光) ──────────────────────────────── */
+    .black { position: absolute; inset: 0; z-index: 40; background: #000; display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .72s ease; }
+    .boot .black { opacity: 1; pointer-events: auto; }
+    .boot .black.out { opacity: 0; pointer-events: none; }
+    .black-inner { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; transition: opacity .56s ease, transform .56s ease; }
+    .boot .black-inner { opacity: 0; transform: translateY(6px); }
+    .boot .black-inner.in { opacity: 1; transform: none; }
+    .boot .black-inner.out { opacity: 0; transform: scale(1.045); transition: opacity .62s ease, transform .62s ease; }
+    .black-zh { font-family: var(--font); font-size: 33px; font-weight: 700; letter-spacing: .34em; text-indent: .34em; color: #fff; }
+    .black-en { margin-top: 9px; font-size: 27px; font-weight: 700; letter-spacing: .62em; text-indent: .62em; color: #fff; transition: letter-spacing 1.3s cubic-bezier(.16, .84, .24, 1); }
+    .black-en.tighten { letter-spacing: .2em; text-indent: .2em; }
+    .black-sub { margin-top: 12px; font-family: var(--font-mono); font-size: 12px; letter-spacing: .42em; text-indent: .42em; color: rgba(255, 255, 255, .55); }
+    /* 语音闸门: 「点按任意处开始」(描边按钮, hover 底色从左滑入) */
+    .start { display: inline-flex; align-items: center; margin-top: 30px; padding: 11px 24px; border: 1.5px solid #fff; color: #fff;
+      background: transparent; font-family: var(--font); font-size: 14px; font-weight: 500; letter-spacing: .2em; text-indent: .2em;
+      cursor: pointer; position: relative; overflow: hidden; transition: color .22s ease; }
+    .start::before { content: ""; position: absolute; inset: 0; background: #fff; transform: translateX(-101%); transition: transform .3s cubic-bezier(.2, .9, .2, 1); }
+    .start:hover::before, .start:focus-visible::before { transform: none; }
+    .start:hover, .start:focus-visible { color: #000; }
+    .start > span { position: relative; z-index: 1; }        /* 文字要压在填充层上面(与 .enter 同一做法) */
+    .sweep { position: absolute; top: 0; bottom: 0; width: 42%; left: -50%; pointer-events: none;
+      background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, .055) 42%, rgba(255, 255, 255, .12) 50%, rgba(255, 255, 255, .055) 58%, rgba(255, 255, 255, 0) 100%); }
+    .sweep.go { animation: sweep 1.15s cubic-bezier(.32, 0, .2, 1) forwards; }
+    @keyframes sweep { from { left: -50%; } to { left: 118%; } }
+
+    /* ── 入场: .rv 元素从各自方向滑到位, --rd 控制错峰 ───────────────────── */
+    .boot .rv { opacity: 0; transform: translate(var(--rx, 0px), var(--ry, 14px)); transition: opacity .56s ease, transform .56s cubic-bezier(.16, .84, .24, 1); transition-delay: var(--rd, 0ms); }
+    .boot .rv.in { opacity: 1; transform: none; }
+    .rv-l { --rx: -22px; --ry: 0px; } .rv-r { --rx: 18px; --ry: 0px; }
+    .rd-1 { --rd: 90ms; } .rd-2 { --rd: 180ms; } .rd-3 { --rd: 300ms; } .rd-4 { --rd: 420ms; } .rd-5 { --rd: 540ms; }
+
+    /* ── 品牌块(左上) + 版本行 + 阶段格 ─────────────────────────────────── */
+    .brand { position: absolute; left: 46px; top: 44px; z-index: 20; }
+    .brand-1 { font-size: 28px; font-weight: 700; letter-spacing: .012em; line-height: .98; }
+    .brand-2 { font-size: 12px; font-weight: 700; letter-spacing: .06em; margin-top: 4px; }
+    .brand-3 { font-size: 14px; font-weight: 400; line-height: 1.2; margin-top: 3px; color: var(--ink-soft); }
+    .meta { position: absolute; left: 46px; top: 122px; z-index: 20; display: flex; align-items: baseline; gap: 10px; font: 12px var(--font-mono); letter-spacing: .16em; color: var(--muted); white-space: nowrap; }
+    .meta-2 { color: var(--acc); font-variant-numeric: tabular-nums; }
+    .slats { position: absolute; left: 46px; top: 144px; z-index: 20; display: flex; gap: 5px; }
+    .slats i { width: 20px; height: 2px; background: var(--hair); transition: width .46s cubic-bezier(.3, .9, .25, 1), background-color .32s ease, opacity .32s ease; }
+    .slats i.past { background: var(--ink); opacity: .3; } .slats i.on { width: 34px; background: var(--acc); opacity: 1; }
+
+    /* ── 右上: 技术档案 / 跳过 ──────────────────────────────────────────── */
+    .topright { position: absolute; right: 46px; top: 44px; z-index: 30; display: flex; align-items: center; gap: 14px; }
+    .ghostbtn { font: 12px var(--font-mono); letter-spacing: .24em; color: var(--muted); background: none; border: 1px solid transparent; padding: 5px 10px; text-decoration: none; cursor: pointer; transition: color .2s ease, border-color .2s ease; }
+    .ghostbtn:hover, .ghostbtn:focus-visible { color: var(--ink); border-color: var(--hair); }
+
+    /* ── 中央状态区: 中文主字逐字渐显 + 英文等宽副标题 + 展开的分隔线 ──────── */
+    .center { position: absolute; left: 0; right: 0; top: 13%; z-index: 22; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none; }
+    /* .boot 下中央区在开始打字前整体隐藏: 否则黑幕淡出到打字之间, 静态标题会先完整露一下再被重打 */
+    .boot .center { opacity: 0; }
+    .boot .center.in { opacity: 1; }
+    .status { display: flex; align-items: center; justify-content: center; font-family: var(--font); font-size: 38px; font-weight: 400; letter-spacing: .22em; text-indent: .22em; line-height: 1.25; color: var(--ink); white-space: nowrap; }
+    .ch { display: inline-block; opacity: 0; transform: translateY(.16em); transition: opacity .34s ease, transform .34s ease; }
+    .status.in .ch, .sub-en.in .ch { opacity: 1; transform: none; }
+    .caret { display: inline-block; width: 15px; height: 4px; margin-left: 6px; background: var(--acc); transform: translateY(3px); opacity: 0; }
+    .caret.on { opacity: 1; animation: blink 1s steps(1, end) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    .sub-en { margin-top: 14px; font: 13px var(--font-mono); letter-spacing: .44em; text-indent: .44em; color: var(--ink-soft); white-space: nowrap; }
+    .sub-en .ch { transform: translateY(.1em); transition-duration: .3s; }
+    .rule { margin-top: 22px; height: 1px; width: 0; background: var(--hair); transition: width .62s cubic-bezier(.2, .9, .2, 1); }
+    .rule.in { width: min(560px, 42vw); }
+
+    /* ── 动作区: 描边按钮, hover 底色从左滑入 ───────────────────────────── */
+    .action { position: absolute; left: 0; right: 0; top: 76%; z-index: 26; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .boot .action { opacity: 0; pointer-events: none; transition: opacity .32s ease; }
+    .boot .action.in { opacity: 1; pointer-events: auto; }
+    .enter { display: inline-flex; align-items: center; gap: 14px; padding: 13px 26px; border: 1.5px solid var(--ink); color: var(--ink);
+      font-family: var(--font-din); font-size: 15px; letter-spacing: .14em; text-decoration: none; position: relative; overflow: hidden; transition: color .22s ease, border-color .22s ease; }
+    .enter::before { content: ""; position: absolute; inset: 0; background: var(--ink); transform: translateX(-101%); transition: transform .3s cubic-bezier(.2, .9, .2, 1); }
+    .enter:hover::before, .enter:focus-visible::before { transform: none; }
+    .enter:hover, .enter:focus-visible { color: #0d192f; }
+    .enter:hover .enter-en, .enter:focus-visible .enter-en { color: #0d192f; opacity: 1; }
+    .enter > * { position: relative; z-index: 1; }
+    .enter:active { transform: translateY(1px); }
+    .enter-zh { font-family: var(--font); font-weight: 500; }
+    .enter-en { font: 12px var(--font-mono); letter-spacing: .24em; opacity: .62; }
+    .enter.pulse { animation: pulse 1.9s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(79, 195, 247, 0); } 50% { box-shadow: 0 0 0 7px rgba(79, 195, 247, .14); } }
+    .hint { font: 12px var(--font); letter-spacing: .16em; color: var(--muted); }
+    .hint kbd { font: 12px var(--font-mono); border: 1px solid var(--hair); padding: 1px 5px; margin: 0 3px; letter-spacing: .06em; }
+
+    /* ── 右栏模块索引(除「前往模拟」外的 7 个入口) ───────────────────────── */
+    .modules { position: absolute; right: 46px; top: 25%; width: 236px; z-index: 22; display: flex; flex-direction: column; }
+    .modules-h { font: 12px var(--font-mono); letter-spacing: .3em; color: var(--muted); margin-bottom: 8px; }
+    .modules a { display: flex; align-items: center; gap: 10px; padding: 6px 8px; color: var(--ink-soft); text-decoration: none;
+      font: 13px var(--font); letter-spacing: .08em; border-left: 1px solid var(--hair-soft); transition: background .15s ease, color .15s ease, border-color .15s ease; }
+    .modules a:hover, .modules a:focus-visible { background: rgba(79, 195, 247, .1); color: var(--ink); border-left-color: var(--acc); }
+    .modules .no { font: 12px var(--font-mono); color: var(--acc); letter-spacing: .1em; min-width: 38px; }
+    .modules .ico { color: var(--acc); opacity: .8; }
+
+    /* ── 页脚 / 字幕 / 进度条 / 阶段计数 / 版权 ──────────────────────────── */
+    .stepcount { position: absolute; left: 46px; bottom: 52px; z-index: 24; font: 12px var(--font-mono); letter-spacing: .22em; color: var(--muted); }
+    .idline { position: absolute; right: 46px; bottom: 104px; z-index: 22; font: 12px var(--font-mono); letter-spacing: .2em; color: var(--ink-soft); text-align: right; white-space: nowrap; }
+    .foot { position: absolute; right: 46px; bottom: 52px; z-index: 24; display: flex; align-items: center; gap: 10px; font: 12px var(--font-mono); letter-spacing: .2em; color: var(--ink); }
+    .foot i { display: block; width: 0; height: 7px; background: var(--ink); transition: width .72s cubic-bezier(.2, .9, .2, 1) .46s; }
+    .foot.in i { width: 26px; }
+    .subtitle { position: absolute; left: 0; right: 0; bottom: 50px; z-index: 24; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; pointer-events: none; }
+    .sub-zh { font: 14px var(--font); letter-spacing: .1em; color: var(--ink-soft); }
+    .sub-en2 { font: 12px var(--font-mono); letter-spacing: .3em; text-indent: .3em; color: var(--muted); }
+    .progress { position: absolute; left: 50%; bottom: 11px; width: min(420px, 32vw); height: 3px; transform: translateX(-50%); z-index: 26; background: var(--hair-soft); }
+    .progress::before { content: ""; position: absolute; left: 0; right: 0; bottom: 3px; height: 5px;
+      background-image: repeating-linear-gradient(90deg, var(--hair) 0 1px, transparent 1px 30px); opacity: .8; }
+    .progress i { display: block; height: 100%; width: 0; background: var(--ink); box-shadow: inset -2px 0 0 var(--acc); transition: width .46s cubic-bezier(.3, .9, .25, 1); }
+    .credit { position: absolute; right: 46px; bottom: 24px; z-index: 24; font-size: 12px; line-height: 1.3; color: var(--muted); opacity: .75; text-align: right; }
+    .credit * { font-size: 12px; }
+    /* widgets.css 只在 .cesium-viewer 内把版权容器改回 static; 容器放在 viewer 外, 要自己改回, 否则绝对定位的子元素不撑父盒、向右溢出 */
+    .credit .cesium-widget-credits { position: static; display: inline-block; }
+    .credit a { color: inherit; }
+
+    /* ── 技术档案面板 ────────────────────────────────────────────────────── */
+    .dossier { position: absolute; right: 46px; top: 86px; width: min(560px, calc(100% - 92px)); max-height: calc(100% - 170px); overflow: auto;
+      z-index: 45; background: rgba(8, 14, 26, .96); border: 1px solid var(--hair); padding: 18px 22px; font: 13px/1.8 var(--font); color: var(--ink-soft); box-shadow: 0 18px 50px rgba(0, 0, 0, .5); }
+    .dossier-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .dossier-h h2 { font: 600 14px var(--font-mono); letter-spacing: .2em; color: var(--ink); }
+    .dossier-x { background: none; border: 0; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; cursor: pointer; }
+    .dossier-x:hover { color: var(--ink); }
+    .dossier b { color: var(--acc); }
+    .dossier p { margin-top: 6px; }
+    .flow { margin: 8px 0; padding: 10px 12px; background: rgba(0, 0, 0, .3); font: 12px/1.7 var(--font-mono); color: #8fe3ff; }
+
+    /* ── 终幕: 锁定字样 → 色散故障 → 径向光晕 + 宽银幕光条 → 揭幕 ─────────── */
+    .finale { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 62; font-family: var(--font); font-size: 34px; font-weight: 700;
+      letter-spacing: .3em; text-indent: .3em; color: var(--ink); text-align: center; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .3s ease; }
+    .finale.in { opacity: 1; }
+    .finale-en { display: block; margin-top: 10px; font: 13px var(--font-mono); font-weight: 400; letter-spacing: .44em; text-indent: .44em; color: var(--ink-soft); }
+    /* 色散: 复制层带 0.5px 模糊 + 分片 clip-path 位移 + 加色混合, 读起来像镜头色散; 常态 opacity:0 */
+    .glitch { position: relative; display: block; }
+    .glitch[data-text]::before, .glitch[data-text]::after { content: attr(data-text); position: absolute; left: 0; top: 0; width: 100%; opacity: 0; pointer-events: none; filter: blur(.5px); mix-blend-mode: screen; clip-path: inset(0 0 100% 0); }
+    .glitch[data-text]::before { color: var(--glitch-a); } .glitch[data-text]::after { color: var(--glitch-b); }
+    .glitch.on::before { animation: gx .43s steps(3, end) 2 both; } .glitch.on::after { animation: gy .43s steps(3, end) 2 both; }
+    @keyframes gx { 0% { transform: translate(0, 0); opacity: 0; clip-path: inset(0 0 100% 0); } 14% { transform: translate(-3px, 0); opacity: .7; clip-path: inset(6% 0 68% 0); } 34% { transform: translate(2px, 0); opacity: .5; clip-path: inset(54% 0 28% 0); } 56% { transform: translate(-2px, 0); opacity: .6; clip-path: inset(22% 0 56% 0); } 80% { transform: translate(1px, 0); opacity: .32; clip-path: inset(72% 0 10% 0); } 100% { transform: none; opacity: 0; clip-path: inset(0 0 100% 0); } }
+    @keyframes gy { 0% { transform: translate(0, 0); opacity: 0; clip-path: inset(0 0 100% 0); } 14% { transform: translate(3px, 0); opacity: .7; clip-path: inset(62% 0 14% 0); } 34% { transform: translate(-2px, 0); opacity: .5; clip-path: inset(10% 0 66% 0); } 56% { transform: translate(2px, 0); opacity: .6; clip-path: inset(48% 0 34% 0); } 80% { transform: translate(-1px, 0); opacity: .32; clip-path: inset(30% 0 52% 0); } 100% { transform: none; opacity: 0; clip-path: inset(0 0 100% 0); } }
+    .bloom { position: absolute; left: 50%; top: 50%; width: 128vmax; height: 128vmax; margin: -64vmax 0 0 -64vmax; border-radius: 50%; z-index: 62; opacity: 0; pointer-events: none; will-change: transform, opacity;
+      background: radial-gradient(circle, rgba(255, 255, 255, .99) 0%, rgba(255, 255, 255, .94) 22%, rgba(255, 255, 255, .58) 44%, rgba(255, 255, 255, .16) 62%, rgba(255, 255, 255, 0) 78%); }
+    .bloom.go { animation: bloom 1.25s cubic-bezier(.22, .68, .2, 1) forwards; }
+    @keyframes bloom { 0% { opacity: 0; transform: scale(.08); } 20% { opacity: 1; transform: scale(.42); } 58% { opacity: .96; transform: scale(.96); } 100% { opacity: 0; transform: scale(1.42); } }
+    .streak { position: absolute; left: 50%; top: 50%; height: 3px; width: 0; z-index: 63; opacity: 0; pointer-events: none; transform: translate(-50%, -50%); filter: blur(1px);
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, .5) 34%, rgba(255, 255, 255, .98) 50%, rgba(255, 255, 255, .5) 66%, rgba(255, 255, 255, 0) 100%); }
+    .streak.go { animation: streak 1s cubic-bezier(.2, .78, .2, 1) forwards; }
+    @keyframes streak { 0% { opacity: 0; width: 0; height: 1px; } 26% { opacity: 1; width: 62vw; height: 3px; } 60% { opacity: .6; width: 96vw; height: 2px; } 100% { opacity: 0; width: 132vw; height: 1px; } }
+    /* 跳转迟迟不到(冷缓存/慢盘): 机位后撤 + 失焦退到黑场, 不让光晕散去后露出停住的镜头 */
+    .handoff { transform: scale(1.035); filter: blur(5px); opacity: 0; transition: opacity .78s cubic-bezier(.4, 0, .2, 1), transform .78s cubic-bezier(.4, 0, .2, 1), filter .78s cubic-bezier(.4, 0, .2, 1); }
+    /* 点了「前往模拟」: 机框与文字整体退场, 只留地球与锁定框飞 */
+    #introRoot.leaving .rv, #introRoot.leaving .frame, #introRoot.leaving .center, #introRoot.leaving .action, #introRoot.leaving .reticle, #introRoot.leaving .black { opacity: 0; transition: opacity .32s ease; }
+    #introRoot.leaving .rv { pointer-events: none; }
+
+    /* ── 中等宽度: 居中标题与左栏之间只剩 ~40px, 先缩标题, 再藏品牌第三行 ─────── */
+    @media (max-width: 1240px) { .status { font-size: 32px; } }
+    @media (max-width: 1100px) { .brand-3 { display: none; } .meta { top: 100px; } .slats { top: 122px; } .status { font-size: 30px; } }
+    /* ── 窄屏: 地球缩小居中, 模块索引横滚, 页脚收成一行 ───────────────────── */
+    @media (max-width: 860px) {
+      .brand { left: 14px; top: 16px; } .brand-1 { font-size: 18px; } .brand-2 { font-size: 12px; } .brand-3 { font-size: 14px; }
+      .meta { left: 14px; top: 84px; } .slats { left: 14px; top: 104px; }
+      .topright { right: 10px; top: 14px; gap: 2px; } .ghostbtn { padding: 4px 6px; letter-spacing: .16em; }
+      .center { top: 15%; } .status { font-size: 20px; letter-spacing: .14em; text-indent: .14em; white-space: normal; padding: 0 16px; }
+      .sub-en { font-size: 12px; letter-spacing: .2em; text-indent: .2em; white-space: normal; line-height: 1.6; padding: 0 16px; }
+      .lock-coords { display: none; }                     /* 锁定框标注只留「广州 GUANGZHOU」, 坐标在窄屏放不下 */
+      .modules { left: 12px; right: 12px; top: auto; bottom: 96px; width: auto; flex-direction: row; gap: 4px; overflow-x: auto; padding-bottom: 4px; }
+      .modules-h { display: none; }
+      .modules a { flex: none; white-space: nowrap; padding: 5px 8px; border: 1px solid var(--hair-soft); border-radius: 6px; }
+      .modules .no { display: none; }
+      .action { top: auto; bottom: 150px; }
+      .stepcount { display: none; } .idline { display: none; } .progress { display: none; }
+      .foot { display: none; }                             /* 底部只留版权行与一行中文字幕 */
+      .credit { left: 14px; right: auto; bottom: 46px; } .subtitle { bottom: 22px; } .sub-en2 { display: none; }
+      .dossier { right: 12px; left: 12px; width: auto; top: 60px; max-height: calc(100% - 120px); }
+      .finale { font-size: 20px; }
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <span class="badge">华南农业大学 · 2026 易智瑞杯 GIS 竞赛</span>
-    <h1>洪涝可视化（vibe）— 三维城市降雨洪涝可视化表达</h1>
-    <div class="sub">CesiumJS + FastAPI + UNet 深度学习 · 重现期情景模拟 · 真实事件反演 · 在线模拟 · GeoScene 平台服务</div>
+  <div id="introRoot">
+    <!-- 地球画布: welcome.js 动态加载 Cesium 后填充; 失败时露出下面的深蓝渐变底 -->
+    <div id="globeHost" class="globe-host" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+    <div class="reticle" aria-hidden="true"></div>
+    <div class="lock" id="lock"><div class="lock-box"></div><span class="lock-label">广州 GUANGZHOU<span class="lock-coords"> · 23.13N 113.26E</span></span></div>
 
-    <div class="cards">
-      <a class="card" href="index.html">
-        <div class="icon"><i data-ico="wave"></i></div>
-        <h2>三维洪涝模拟</h2>
-        <p>珠江新城三维场景：重现期模拟 / 真实事件 / 在线模拟三模式，分区淹没标签、易涝点定位、24h 演进动画、分级预警、疏散路径、防汛智能问答、专题图导出。</p>
-      </a>
-      <a class="card" href="dashboard.html">
-        <div class="icon"><i data-ico="chart"></i></div>
-        <h2>数据大屏</h2>
-        <p>KPI 指标、逐月降雨态势、水深分布与预警等级、分区淹没对比，随重现期联动。</p>
-      </a>
-      <a class="card" href="realevent.html">
-        <div class="icon"><i data-ico="network"></i></div>
-        <h2>真实事件 · UNet 反演水深</h2>
-        <p>北江英德 2022-06 / 梅州蕉岭 2024-06 真实卫星影像，UNet 提取淹没范围、水位反演得到三维水深，支持灾前/灾中 SAR 对比。</p>
-      </a>
-      <a class="card" href="analysis.html">
-        <div class="icon"><i data-ico="map"></i></div>
-        <h2>GeoScene 2D 分析</h2>
-        <p>基于 GeoScene API for JavaScript 消费 GeoScene Online 托管要素服务：重现期过滤、专题渲染、属性查询。</p>
-      </a>
-      <a class="card" href="compare.html">
-        <div class="icon"><i data-ico="scale"></i></div>
-        <h2>情景双屏对比</h2>
-        <p>A/B 双屏任选重现期或自定义雨量，淹没范围地图 + 统计 + 预警自动对比，支撑设防标准与海绵城市方案论证。</p>
-      </a>
-      <a class="card" href="mobile.html">
-        <div class="icon"><i data-ico="phone"></i></div>
-        <h2>移动公众报汛</h2>
-        <p>手机 H5：实时雨情与分级预警查看，积水点拍照随手报(自动定位)；管理员登录后可核实/处置/标记误报。</p>
-      </a>
-      <a class="card" href="login.html">
-        <div class="icon"><i data-ico="lock"></i></div>
-        <h2>用户登录</h2>
-        <p>管理员登录后可审核公众报汛。默认安全模式（FLOOD_DEMO=0），首次初始化需维护者设置强口令；已有弱口令须由维护者重设，不删除用户表。仅显式 FLOOD_DEMO=1 且本机访问时提供演示账号，生产保持 0。</p>
-      </a>
-      <a class="card" href="index.html?feat=evac">
-        <div class="icon"><i data-ico="lifebuoy"></i></div>
-        <h2>应急决策支持</h2>
-        <p>预警发布(蓝/黄/橙/红四级)、避难场所筛选、A* 避水疏散路径(涉水代价感知)、孤岛待援识别——点击直达三维场景并自动演示「疏散分析」。</p>
-      </a>
+    <header class="brand rv rv-l">
+      <p class="brand-1">洪涝可视化（vibe）</p>
+      <p class="brand-2">三维城市降雨洪涝可视化表达</p>
+      <p class="brand-3">华南农业大学 · 2026 易智瑞杯</p>
+    </header>
+    <div class="meta rv rv-l rd-3"><span class="meta-1">REV 2026 · C2132</span><span class="meta-2" id="clock">--:--:--</span></div>
+    <div class="slats rv rv-l rd-4" id="slats" aria-hidden="true"><i></i><i></i><i></i></div>
+
+    <div class="topright rv rv-r">
+      <button type="button" id="dossierBtn" class="ghostbtn" aria-controls="dossier" aria-expanded="false">技术档案 ▸</button>
+      <a id="skipBtn" class="ghostbtn" href="index.html">SKIP ▸</a>
     </div>
 
-    <div class="tech">
+    <div class="center">
+      <h1 class="status" id="status">三维城市降雨洪涝可视化表达</h1>
+      <p class="sub-en" id="subEn">URBAN RAINFALL-FLOOD VISUALIZATION · GUANGZHOU</p>
+      <div class="rule" aria-hidden="true"></div>
+    </div>
+
+    <div class="action" id="action">
+      <a id="enterBtn" class="enter" href="index.html"><span class="enter-zh">前往模拟</span><span class="enter-en">ENTER SIMULATION</span></a>
+      <p class="hint">点击进入三维场景 · 或按 <kbd>Enter</kbd></p>
+    </div>
+
+    <nav id="moduleIndex" class="modules rv rv-r rd-2" aria-label="其它功能模块">
+      <p class="modules-h">MODULES</p>
+      <a href="online.html"><span class="no">[01]</span><i data-ico="sliders"></i>在线模拟</a>
+      <a href="dashboard.html"><span class="no">[02]</span><i data-ico="chart"></i>数据大屏</a>
+      <a href="realevent.html"><span class="no">[03]</span><i data-ico="network"></i>真实事件 · UNet 反演</a>
+      <a href="analysis.html"><span class="no">[04]</span><i data-ico="map"></i>GeoScene 2D 分析</a>
+      <a href="compare.html"><span class="no">[05]</span><i data-ico="scale"></i>情景双屏对比</a>
+      <a href="mobile.html"><span class="no">[06]</span><i data-ico="phone"></i>移动公众报汛</a>
+      <a href="login.html"><span class="no">[07]</span><i data-ico="lock"></i>用户登录</a>
+      <a href="index.html?feat=evac"><span class="no">[08]</span><i data-ico="lifebuoy"></i>应急决策支持</a>
+    </nav>
+
+    <div class="stepcount rv rv-l rd-4" id="stepcount">[ 01 / 03 ] INIT</div>
+    <p class="idline rv rv-r rd-5">· STUDY AREA : GUANGZHOU · 23.13N 113.26E</p>
+    <div class="subtitle rv" id="subtitle"><span class="sub-zh" id="subZh">正在建立三维场景…</span><span class="sub-en2" id="subEn2">INITIALIZING GLOBE</span></div>
+    <footer class="foot rv rv-r rd-3"><span>POWERED BY CESIUM · FASTAPI · UNET</span><i aria-hidden="true"></i></footer>
+    <div class="progress rv" aria-hidden="true"><i></i></div>
+    <div id="credit" class="credit"></div>
+
+    <!-- 机框 -->
+    <div class="frame" aria-hidden="true">
+      <i class="corner c-tl"></i><i class="corner c-tr"></i><i class="corner c-bl"></i><i class="corner c-br"></i>
+      <div class="scanline"></div>
+    </div>
+
+    <!-- 第一幕黑幕(仅 .boot 下可见) -->
+    <div class="black" aria-hidden="true">
+      <div class="black-inner">
+        <div class="black-zh">洪涝可视化</div>
+        <div class="black-en">FLOOD VIZ · VIBE</div>
+        <div class="black-sub">三维城市降雨洪涝可视化表达</div>
+        <!-- 自动播报被浏览器拦下(首次交互前不出声)时出现: 点一下任意位置再播并继续 -->
+        <button type="button" id="startBtn" class="start" hidden><span>点按任意处开始 ▸</span></button>
+      </div>
+      <div class="sweep"></div>
+    </div>
+
+    <!-- 终幕 -->
+    <div class="finale" id="finale" hidden>
+      <span class="glitch" data-text="锁定 · 广州">锁定 · 广州</span>
+      <span class="finale-en">GUANGZHOU</span>
+    </div>
+    <div class="bloom" aria-hidden="true"></div>
+    <div class="streak" aria-hidden="true"></div>
+
+    <!-- 技术档案: 技术路线 / 数据源 / 运行说明(默认收起) -->
+    <section id="dossier" class="dossier" aria-labelledby="dossierTitle" hidden>
+      <div class="dossier-h">
+        <h2 id="dossierTitle">技术档案 · TECHNICAL DOSSIER</h2>
+        <button type="button" id="dossierClose" class="dossier-x" aria-label="关闭技术档案">✕</button>
+      </div>
       <b>技术路线</b>
       <div class="flow">P-III 24h设计暴雨(广东查算图表) → 径流深(q=R×C) → 浴缸法反演水位 → 水深 = 水位 − 地形<br/>
         在线模拟: 自定义雨量与径流系数 C → 实时反演 → 三维水体 + 影响统计<br/>
         真实洪涝: Sentinel-1 RTC + Sentinel-2 光学 → 5波段 → UNet 水体提取 → 边界水位反演 → 水深<br/>
         GeoScene: 淹没范围发布为 GeoScene Online 托管要素服务 → Cesium/GeoScene API 双端消费</div>
-      数据源：GLO-30 DEM(去建筑) · Sentinel-1/2 卫星影像 · GF-FloodNet 训练集 · PostGIS(可选) · 天地图底图。全部仅供教学演示，不作工程依据。
-    </div>
-
-    <div class="foot">
-      运行入口：三维洪涝模拟(主场景) · 数据大屏 · 真实事件独立页 · GeoScene 2D 分析<br/>
-      建议使用 Chrome/Edge 打开；三维场景需联网加载天地图底图（可点击右上角按钮切换底图源）。
-    </div>
+      <p>数据源：GLO-30 DEM(去建筑) · Sentinel-1/2 卫星影像 · GF-FloodNet 训练集 · PostGIS(可选) · 天地图底图。全部仅供教学演示，不作工程依据。</p>
+      <p>运行入口：三维洪涝模拟(主场景) · 数据大屏 · 真实事件独立页 · GeoScene 2D 分析</p>
+      <p>建议使用 Chrome/Edge 打开；三维场景需联网加载天地图底图（可点击右上角按钮切换底图源）。本页地球离线可用，配置了天地图 key 时叠加高清影像。</p>
+    </section>
   </div>
+
+  <!-- common.js 先挂图标; welcome.js 紧随其后(在标记之后), 第一行给根节点打 .boot -->
   <script src="/frontend/assets/common.js"></script>
+  <script src="/frontend/assets/welcome.js"></script>
 </body>
 </html>

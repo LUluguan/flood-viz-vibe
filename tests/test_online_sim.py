@@ -60,12 +60,20 @@ def test_online_sim_invalid():
     assert c.get("/api/online_sim", params={"rain_mm": 3000}).status_code == 422
     print("online_sim 参数校验(缺/负/超2000) 422 OK")
 
-def test_index_html_online_mode():
-    html = open("frontend/pages/index.html", encoding="utf-8").read()
-    assert 'data-mode="online"' in html, "缺在线模拟模式按钮"
-    assert 'onlineSection' in html and 'rainInput' in html and 'onlineRun' in html, "缺在线模拟区块"
-    assert '/api/online_sim' in html and 'runOnline' in html and 'isOnline' in html, "缺在线模拟逻辑"
-    print("index.html 在线模拟代码存在 OK")
+def test_online_simulation_is_a_standalone_page():
+    """2026-01: 在线模拟从主页的模式切换里拆成独立页 online.html —— 主页只做珠江新城重现期模拟, 真实事件用已有的 realevent.html。"""
+    online = open("frontend/pages/online.html", encoding="utf-8").read()
+    for kw in ['id="onlineSection"', 'id="onlineResult"', 'rainInput', 'onlineRun', '/api/online_sim', 'runOnline',
+               'cSlider', 'drainSlider', 'stormBtn2', 'fcBtn', '/api/forecast_flood']:
+        assert kw in online, "online.html 缺: %s" % kw
+    assert 'data-mode="online"' not in online and "setMode(" not in online, "独立页不再有模式切换"
+    assert 'href="index.html"' in online and 'href="realevent.html"' in online, "在线页须能回到主页与真实事件页"
+    idx = open("frontend/pages/index.html", encoding="utf-8").read()
+    for kw in ['data-mode="online"', "onlineSection", "onlineResult", "rainInput", "runOnline", 'data-mode="real"',
+               "realSection", "realResult", "switchEvent", "realevent_data.js"]:
+        assert kw not in idx, "index.html 仍残留已拆出的模式: %s" % kw
+    assert 'href="online.html"' in idx and 'href="realevent.html"' in idx, "主页须保留两个独立页的入口"
+    print("在线模拟独立页 online.html / 主页无残留 OK")
 
 if __name__ == "__main__":
     test_online_sim_consistency_scenarios()
@@ -73,5 +81,5 @@ if __name__ == "__main__":
     test_online_sim_extent_in_bbox()
     test_online_sim_small_rain()
     test_online_sim_invalid()
-    test_index_html_online_mode()
+    test_online_simulation_is_a_standalone_page()
     print("test_online_sim OK")
